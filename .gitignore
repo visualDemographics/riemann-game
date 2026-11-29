@@ -1,0 +1,23 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies
+node_modules
+.venv
+
+# Build outputs
+dist
+dist-ssr
+*.local
+
+# Playwright & test artifacts
+test-results
+playwright-report
+playwright/.cache
+.playwright-tmp
+
+# Editor & OS
+.DS_Store
+*.tsbuildinfo

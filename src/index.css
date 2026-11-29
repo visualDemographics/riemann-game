@@ -1,0 +1,36 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+:root {
+  --folio-paper: #F7F4EC;
+  --folio-linen: #EFECE3;
+  --folio-plate: #FCFBF7;
+  --folio-unbox: #EAE4D5;
+  --folio-ink: #1A1917;
+  --folio-muted: #5E5A52;
+  --folio-rule: #D8D2C5;
+  --folio-blue: #1D4E89;
+  --folio-brass: #B07D2B;
+  --folio-red: #C0392B;
+  --folio-pine: #2D6A4F;
+}
+
+body {
+  background-color: var(--folio-paper);
+  color: var(--folio-ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.font-folio-serif {
+  font-family: Georgia, "Iowan Old Style", "Times New Roman", Times, serif;
+}
+
+.font-folio-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure KaTeX inherits ink cleanly */
+.katex {
+  color: inherit;
+}
