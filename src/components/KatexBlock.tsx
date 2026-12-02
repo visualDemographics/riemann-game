@@ -73,18 +73,26 @@ export const MathProse = memo(function MathProse({ text, className = '' }: MathP
     <span className={className}>
       {tokens.map((tok, idx) => {
         if (tok.kind === 'text') {
-          const parts = tok.value.split(/(\*\*[^*]+\*\*)/g);
+          const parts = tok.value.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*)/g);
           return (
             <Fragment key={idx}>
-              {parts.map((part, pIdx) =>
-                part.startsWith('**') && part.endsWith('**') ? (
-                  <strong key={pIdx} className="font-semibold text-[#1A1917]">
-                    {part.slice(2, -2)}
-                  </strong>
-                ) : (
-                  <Fragment key={pIdx}>{part}</Fragment>
-                ),
-              )}
+              {parts.map((part, pIdx) => {
+                if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+                  return (
+                    <strong key={pIdx} className="font-semibold text-[#1A1917]">
+                      {part.slice(2, -2)}
+                    </strong>
+                  );
+                }
+                if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+                  return (
+                    <em key={pIdx} className="italic text-[#1A1917]">
+                      {part.slice(1, -1)}
+                    </em>
+                  );
+                }
+                return <Fragment key={pIdx}>{part}</Fragment>;
+              })}
             </Fragment>
           );
         }

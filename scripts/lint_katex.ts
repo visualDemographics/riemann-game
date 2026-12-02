@@ -83,14 +83,39 @@ function extractLatexFromFile(filePath: string): ExtractedExpr[] {
 }
 
 const contentDir = path.resolve('src/content');
+const levelsDir = path.resolve('docs/levels');
 const files = collectFiles(contentDir);
+const levelFiles = fs.existsSync(levelsDir)
+  ? fs
+      .readdirSync(levelsDir)
+      .filter((f) => /^level_\d{3}_.+\.md$/.test(f))
+      .map((f) => path.join(levelsDir, f))
+  : [];
 
-if (files.length === 0) {
-  console.log('lint:katex — no curriculum content files yet. PASS.');
+if (files.length === 0 && levelFiles.length === 0) {
+  console.log('lint:katex — no curriculum content or level files yet. PASS.');
   process.exit(0);
 }
 
-const allExprs = files.flatMap(extractLatexFromFile);
+function extractLatexFromMarkdown(filePath: string): ExtractedExpr[] {
+  const src = fs.readFileSync(filePath, 'utf8');
+  const rel = path.relative(process.cwd(), filePath);
+  const out: ExtractedExpr[] = [];
+  const mathRegex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/g;
+  let mm: RegExpExecArray | null;
+  while ((mm = mathRegex.exec(src)) !== null) {
+    const expr = (mm[1] ?? mm[2]).trim();
+    if (expr.length > 0) {
+      out.push({ file: rel, tex: expr, display: Boolean(mm[1]) });
+    }
+  }
+  return out;
+}
+
+const allExprs = [
+  ...files.flatMap(extractLatexFromFile),
+  ...levelFiles.flatMap(extractLatexFromMarkdown),
+];
 const errors: string[] = [];
 
 for (const item of allExprs) {
@@ -116,4 +141,6 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`lint:katex — Validated ${allExprs.length} LaTeX expression(s) across ${files.length} file(s). PASS.`);
+console.log(
+  `lint:katex — Validated ${allExprs.length} LaTeX expression(s) across ${files.length + levelFiles.length} file(s). PASS.`,
+);

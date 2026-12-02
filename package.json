@@ -8,8 +8,9 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:e2e": "node scripts/verify_e2e.mjs",
+    "test:e2e": "node scripts/verify_r1.mjs",
     "lint:katex": "tsx scripts/lint_katex.ts",
+    "lint:scenes": "tsx scripts/lint_scenes.ts",
     "gen:math": ".venv/bin/python scripts/generate_math_data.py"
   },
   "dependencies": {
