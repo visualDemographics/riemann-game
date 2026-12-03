@@ -62,6 +62,7 @@ function runAction(
   svg: SVGSVGElement,
   action: AnimateAction,
   reduced: boolean,
+  cleanups: Array<() => void>,
 ) {
   switch (action.primitive) {
     case 'reset':
@@ -105,17 +106,33 @@ function runAction(
     }
     case 'trace': {
       const pathId = action.args[0];
-      const followerId = action.args[2];
+      const arg2 = action.args[2];
+      const arg3 = action.args[3];
+      const arg2IsNum = arg2 !== undefined && arg2 !== '' && !Number.isNaN(Number(arg2));
+      const followerId = arg2 && arg2 !== '-' && !arg2IsNum ? arg2 : undefined;
+      const delay = Math.max(
+        0,
+        arg2IsNum ? Number(arg2) : arg3 !== undefined && !Number.isNaN(Number(arg3)) ? Number(arg3) : 0,
+      );
       if (!pathId || reduced) return;
       const pathEl = svg.querySelector<SVGGeometryElement>(
         `#${pathId}, [data-id="${pathId}"] path, path[data-id="${pathId}"]`,
       );
       if (!pathEl || typeof pathEl.getTotalLength !== 'function') return;
       const len = pathEl.getTotalLength();
+      if (!Number.isFinite(len) || len <= 0) return;
+      const dashLen = Math.ceil(len) + 6;
+      const origDashArray = pathEl.getAttribute('stroke-dasharray');
       const followerEl = followerId ? getTargetElement(svg, followerId) : null;
       const followerLine = followerEl?.querySelector<SVGLineElement>('line') ?? null;
       const followerDot = followerEl?.querySelector<SVGCircleElement>('circle') ?? null;
-      if (followerLine && len > 0) {
+      pathEl.style.strokeDasharray = `${dashLen} ${dashLen}`;
+      pathEl.style.strokeDashoffset = `${dashLen}`;
+      cleanups.push(() => {
+        pathEl.style.strokeDasharray = '';
+        pathEl.style.strokeDashoffset = '';
+      });
+      if (followerLine) {
         const origX2 = followerLine.getAttribute('x2');
         const origY2 = followerLine.getAttribute('y2');
         const origCx = followerDot?.getAttribute('cx') ?? null;
@@ -128,14 +145,14 @@ function runAction(
           followerDot.setAttribute('cy', startPt.y.toFixed(1));
         }
         const proxy = { frac: 0 };
-        gsap.set(pathEl, { strokeDasharray: len, strokeDashoffset: len });
         gsap.to(proxy, {
           frac: 1,
           duration: 1.35,
+          delay,
           ease: 'power2.inOut',
           onUpdate: () => {
             const d = proxy.frac * len;
-            pathEl.style.strokeDashoffset = String(len - d);
+            pathEl.style.strokeDashoffset = String(Math.max(0, dashLen - d));
             const pt = pathEl.getPointAtLength(d);
             followerLine.setAttribute('x2', pt.x.toFixed(1));
             followerLine.setAttribute('y2', pt.y.toFixed(1));
@@ -145,6 +162,8 @@ function runAction(
             }
           },
           onComplete: () => {
+            pathEl.style.strokeDasharray = origDashArray ?? '';
+            pathEl.style.strokeDashoffset = '';
             if (origX2 !== null) followerLine.setAttribute('x2', origX2);
             if (origY2 !== null) followerLine.setAttribute('y2', origY2);
             if (followerDot && origCx !== null) followerDot.setAttribute('cx', origCx);
@@ -153,11 +172,20 @@ function runAction(
         });
         return;
       }
-      gsap.fromTo(
-        pathEl,
-        { strokeDasharray: len, strokeDashoffset: len },
-        { strokeDashoffset: 0, duration: 0.9, ease: 'power2.out' },
-      );
+      const proxy = { frac: 0 };
+      gsap.to(proxy, {
+        frac: 1,
+        duration: delay > 0 ? 1.65 : 1.15,
+        delay,
+        ease: 'power1.inOut',
+        onUpdate: () => {
+          pathEl.style.strokeDashoffset = String(Math.max(0, dashLen * (1 - proxy.frac)));
+        },
+        onComplete: () => {
+          pathEl.style.strokeDasharray = origDashArray ?? '';
+          pathEl.style.strokeDashoffset = '';
+        },
+      });
       return;
     }
     case 'spin': {
@@ -222,6 +250,9 @@ function runAction(
         const dy = y2 - y1;
         if (delay > 0) {
           gsap.fromTo(line, { opacity: 0 }, { opacity: 1, duration: 0.08, delay });
+          svg.querySelectorAll<SVGElement>(`[data-owner="${targetId}"]`).forEach((lbl) => {
+            gsap.fromTo(lbl, { opacity: 0 }, { opacity: 1, duration: 0.14, delay });
+          });
         }
         gsap.fromTo(
           line,
@@ -297,6 +328,7 @@ export function useSceneAnimations(
 
     // Clear any leftover dynamic flow packets from prior steps before running new context
     svg.querySelectorAll('.dsl-flow-packet').forEach((n) => n.remove());
+    const cleanups: Array<() => void> = [];
 
     const ctx = gsap.context(() => {
       // 1. Camera viewBox transition
@@ -331,12 +363,13 @@ export function useSceneAnimations(
 
       // 3. Execute step Animate DSL primitives
       for (const action of cue.animate) {
-        runAction(svg, action, reduced);
+        runAction(svg, action, reduced, cleanups);
       }
     }, svg);
 
     return () => {
       ctx.revert();
+      cleanups.forEach((fn) => fn());
       svg.querySelectorAll('.dsl-flow-packet').forEach((n) => n.remove());
     };
   }, [svgRef, spec, stepIndex]);

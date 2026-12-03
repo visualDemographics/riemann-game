@@ -25,9 +25,10 @@
    - Enforce `ResizeObserver`, `devicePixelRatio <= 2`, $\ge 60\text{ fps}$ interactive scrubbing, and deterministic cleanup (`cancelAnimationFrame`, GSAP `.revert()` / `.kill()`, Three.js `.dispose()`).
    - Lazy-load heavy engines (`React.lazy`).
 4. **Hard-Stop Approval Protocol:**
-   - Halt at the end of every Checkpoint (`R0` through `R6`) and present the Checkpoint Approval Dossier before continuing.
-5. **Feedback-to-Regression-Test Discipline:**
-   - Every iteration triggered by user feedback (visual geometry, animation timing/direction, KaTeX rendering, layout/controls, or math parity) **must** be crystallized into an automated unit test (`tests/`), linter rule (`scripts/lint_*.ts`), or Playwright E2E assertion (`scripts/verify_*.mjs`) before the change is considered complete.
+   - Halt at the end of every World Checkpoint (`W0` through `W10` + Final Release) and present the Checkpoint Approval Dossier before continuing to the next world.
+5. **Feedback-to-Regression-Test Discipline & World-Scoped QA:**
+   - Every iteration triggered by user feedback (visual geometry, animation timing/direction, KaTeX rendering, layout/controls, or math parity) **must** be crystallized into an automated unit test (`tests/`), linter rule (`scripts/lint_*.ts`), or Playwright E2E assertion (`scripts/qa/verify.mjs`) before the change is considered complete.
+   - E2E QA is organized by **Chapter / World** (`w0` Overture, `w1` `L01–L10`, `w2` `L11–L20`, …): use `npm run qa:changed` (or `npm run qa:w0` / `qa:w1` / `qa:w2`) to run QA only for the relevant changed world during iteration, and `npm run test:e2e` for full checkpoint sign-off.
 
 ---
 
@@ -49,7 +50,7 @@
 - **Palette (Archival Folio & Riemann Monograph):** `#F7F4EC` paper, `#EFECE3` linen chrome, `#FCFBF7` plate stage, `#D8D2C5` rules, `#1A1917` ink, `#5E5A52` muted, `#1D4E89` Prussian Blue (inputs/waves), `#B07D2B` Burnished Brass (bridges/continuation), `#2D6A4F` Forest Pine (convergence/bounds), `#C0392B` Vermilion (poles/barriers/sabotage).
 - **Frustum Hygiene:** Every step using `fit(...)` must put `@hud` in `Hide`; restore `@hud` (`Show: *`) only on `Camera: full`.
 - **Martini Glass Arc:** Step 1 hook (`fit(...)`) -> Steps 2..N-1 guided sequence -> Final Step open exploration (`Camera: full`, `Show: *`, `Dim: -`, `Hide: -`, `Animate: reset`, plus a **Next Level** progression button when the next level is available).
-- **Kinetic & Live-Control Contract:** Every `spin(...)` / `sweep(...)` target in an SVG engine must declare an explicit `data-origin` pivot; because SVG `y` points downward, counterclockwise math rotations must use `spin(id, 0, speed, fromDeg)` when landing on a pre-rendered target angle (and negative SVG degrees when rotating away from `0°`) so arrows never overshoot their arcs or labels. Every final-step slider must be verified end-to-end to mutate stage geometry.
+- **Kinetic & Live-Control Contract:** Every `spin(...)` / `sweep(...)` target in an SVG engine must declare an explicit `data-origin` pivot; because SVG `y` points downward, counterclockwise math rotations must use `spin(id, 0, speed, fromDeg)` when landing on a pre-rendered target angle (and negative SVG degrees when rotating away from `0°`) so arrows never overshoot their arcs or labels. Animate `<line>` endpoints directly in `sweep(...)` (never `<g>` transform scaling, which distorts strokes/arrowheads), hide redundant static end-position vectors during rotation/scaling, use `trace(pathId, color, followerId)` when an arrow tip must track a curve (`L08`, `L10`), and auto-frame partial-sum spirals with an auto-fitted **Optical Magnifier Loupe** (`L17`, `L18`). Every final-step slider must be verified end-to-end to mutate stage geometry, and `KeyN` / `KeyI` shortcuts must remain active when a range slider has focus.
 
 ### 3.4 Bidirectional State Determinism & Accessibility
 - Pure keyframe states (`Show`, `Dim`, `Hide`) with clean rollback on `1 → 3 → 1 → 4 → 2` (zero leftover packet dots, stuck bars, or half-drawn strokes).
@@ -67,14 +68,19 @@ Supported `Animate` primitives: `pulse`, `flow`, `grow`, `trace`, `reset`, `spin
 
 ---
 
-## 4. Staged Approval Checkpoints (`R0`–`R6`)
-- **R0:** Scene Runtime & Visual Gold Standard (Vertical Slice: `L00` Overture, `L01`, `L10`, `L18`)
-- **R1:** Worlds 1 & 2 Complete (`L01–L20`, Engine `E2`)
-- **R2:** Worlds 3 & 4 Complete (`L21–L40`, Engines `E3`, `E4`)
-- **R3:** Worlds 5 & 6 Complete (`L41–L60`, `src/math/theta.ts`, Engines `E5`, `E6`)
-- **R4:** Worlds 7 & 8 Complete (`L61–L80`, Engine `E7`)
-- **R5:** Worlds 9 & 10 Complete (`L81–L100`, Engine `E8`)
-- **R6:** 100-Level Automated QA, Reduced Motion & Production Release
+## 4. Staged Approval Checkpoints (One Per World: `W0`–`W10` + Final)
+- **W0 (`R0`):** Scene Runtime, Level 000 Landing Page & Visual Gold Standard (`L00`, `L01`, `L10`, `L18` vertical slice)
+- **W1:** World 1 Complete — Complex Numbers & Spinning Atoms (`L01–L10`, Chapter 1 Cover, Engine `E1`)
+- **W2:** World 2 Complete — Geometric Series & Base $\zeta(s)$ (`L11–L20`, Chapter 2 Cover, Engine `E2`)
+- **W3:** World 3 Complete — Conformal Calculus & Analytic Continuation (`L21–L30`, Chapter 3 Cover, Engine `E3`)
+- **W4:** World 4 Complete — The Gamma Function $\Gamma(s)$ (`L31–L40`, Chapter 4 Cover, Engine `E4`)
+- **W5:** World 5 Complete — Heat Flow, Poisson Summation & $\theta(t)$ (`L41–L50`, `src/math/theta.ts`, Chapter 5 Cover, Engine `E5`)
+- **W6:** World 6 Complete — Global Convergence & Functional Equation (`L51–L60`, Chapter 6 Cover, Engine `E6`)
+- **W7:** World 7 Complete — Euler Product & Prime Lattice (`L61–L70`, Chapter 7 Cover, Engine `E7`)
+- **W8:** World 8 Complete — Explicit Formula & Resonant Zeros (`L71–L80`, Chapter 8 Cover, Engine `E7`)
+- **W9:** World 9 Complete — Spectral Theory & GUE (`L81–L90`, Chapter 9 Cover, Engine `E8`)
+- **W10:** World 10 Complete — $p$-Adics, Adeles & Finite-Field RH (`L91–L100`, Chapter 10 Cover, Engine `E8`)
+- **Final Release:** 100-Level Automated QA, Reduced Motion & Production Release
 
 ---
 

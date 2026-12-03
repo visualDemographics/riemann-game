@@ -1,11 +1,12 @@
 import { Lock, Play, X } from 'lucide-react';
+import type { ChapterNumber } from '../components/ChapterCoverPage.tsx';
 import { LEVEL_CATALOG } from '../scene/levelCatalog.ts';
 
 interface AtlasDrawerProps {
   readonly open: boolean;
   readonly currentLevel: number;
   readonly onSelectLevel: (levelNum: number) => void;
-  readonly onSelectChapter?: (chapter: 1 | 2) => void;
+  readonly onSelectChapter?: (chapter: ChapterNumber) => void;
   readonly onClose: () => void;
 }
 
@@ -98,11 +99,11 @@ export function AtlasDrawer({
                 <h3 className="font-folio-mono text-xs font-semibold uppercase tracking-wider text-[#1D4E89]">
                   World {w.worldNum} · {w.worldTitle}
                 </h3>
-                {(w.worldNum === 1 || w.worldNum === 2) && onSelectChapter && (
+                {(w.worldNum === 1 || w.worldNum === 2 || w.worldNum === 3) && onSelectChapter && (
                   <button
                     type="button"
                     onClick={() => {
-                      onSelectChapter(w.worldNum as 1 | 2);
+                      onSelectChapter(w.worldNum as ChapterNumber);
                       onClose();
                     }}
                     className="cursor-pointer rounded-[2px] border border-[#D8D2C5] bg-[#FCFBF7] px-2.5 py-0.5 font-folio-mono text-[11px] text-[#B07D2B] transition hover:border-[#B07D2B]"

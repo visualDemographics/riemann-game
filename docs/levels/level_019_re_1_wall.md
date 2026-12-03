@@ -11,10 +11,18 @@ Edit this file and save—Vite hot-reloads Level 19 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 19 // THE Re(s) = 1 WALL"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 2 · ENGINE E1 · BOUNDARY"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Drag σ toward 1.00 to watch the spiral uncoil"` |
-| `s-wall-panel` | `panel` | `110, 170, 760, 740` | Left s-plane showing probe `s = σ + it` pressing against `Re(s) = 1` |
-| `red-barrier` | `barrier` | `475, 190, 40, 700` | Vermilion barrier at `Re(s) = 1` where `Σ n^{-s}` stops converging |
-| `w-uncoil-panel` | `panel` | `1050, 170, 760, 740` | Right w-plane showing partial sums uncoiling as `σ → 1⁺` |
-| `uncoil-spiral` | `flow` | `1160, 260, 540, 560` | Vermilion/Blue uncoiled partial-sum chain failing to close when `σ ≤ 1` |
+| `s-wall-panel` | `panel` | `70, 170, 490, 740` | Left s-plane showing probe `s = σ + it` pressing against `Re(s) = 1` |
+| `red-barrier` | `barrier` | `275, 190, 30, 700` | Vermilion barrier at `Re(s) = 1` where `Σ n^{-s}` stops converging |
+| `w-uncoil-panel` | `panel` | `630, 170, 610, 740` | Center w-plane comparing convergent `σ = 1.38` ghost vs. live `σ ≤ 1` chain |
+| `u-link-1` | `vector` | `740, 360, 220, 120` | First real unit vector `+1` |
+| `u-link-2` | `vector` | `900, 380, 200, 200` | Second vector `+2^(-s)` bolted head-to-tail onto `+1` |
+| `u-link-3` | `vector` | `880, 440, 200, 200` | Third vector `+3^(-s)` bolted head-to-tail onto `+2^(-s)` |
+| `u-link-4` | `vector` | `860, 460, 180, 180` | Fourth vector `+4^(-s)` bolted head-to-tail onto `+3^(-s)` |
+| `uncoil-ghost` | `flow` | `740, 310, 420, 460` | Dashed Prussian Blue convergent reference (`σ = 1.38`) collapsing onto a point |
+| `uncoil-spiral` | `flow` | `740, 310, 420, 460` | Vermilion/Blue partial-sum tail (`n = 5..1500`) failing to close when `σ ≤ 1` |
+| `u-zeta-dot` | `node` | `880, 460, 140, 140` | True analytic `ζ(s)` bullseye that still exists even where the series diverges |
+| `u-zoom-loupe` | `panel` | `1290, 170, 560, 740` | Right optical magnifier loupe centered on true `ζ(s)` |
+| `u-zoom-chain` | `flow` | `1350, 290, 440, 440` | Magnified tail (`n = 5..1500`) orbiting or flaring outward away from `ζ(s)` |
 
 ---
 
@@ -24,7 +32,9 @@ Edit this file and save—Vite hot-reloads Level 19 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@wall` | `s-wall-panel, red-barrier` |
-| `@uncoil` | `w-uncoil-panel, uncoil-spiral` |
+| `@u-first4` | `u-link-1, u-link-2, u-link-3, u-link-4` |
+| `@uncoil` | `w-uncoil-panel, @u-first4, uncoil-ghost, uncoil-spiral, u-zeta-dot` |
+| `@u-loupe` | `u-zoom-loupe, u-zoom-chain` |
 
 ---
 
@@ -32,10 +42,10 @@ Edit this file and save—Vite hot-reloads Level 19 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Approach Re(s) = 1` | `fit(@wall, pad=80)` | `@wall` | `@uncoil` | `@hud` | `pulse(red-barrier)` |
-| `2` | `2 · Spiral Uncoils` | `fit(@uncoil, pad=80)` | `@uncoil` | `@wall` | `@hud` | `trace(uncoil-spiral, #C0392B)` |
-| `3` | `3 · Formula Breaks, Function Survives` | `fit(@wall, @uncoil, pad=76)` | `@wall, @uncoil` | `-` | `@hud` | `pulse(red-barrier, uncoil-spiral)` |
-| `4` | `4 · Explore the Wall` | `full` | `*` | `-` | `-` | `reset` |
+| `1` | `1 · Wall vs. Safe Coiling` | `fit(@wall, w-uncoil-panel, uncoil-ghost, u-zeta-dot, pad=76)` | `@wall, w-uncoil-panel, uncoil-ghost, u-zeta-dot` | `-` | `@hud, @u-first4, uncoil-spiral, @u-loupe` | `pulse(red-barrier, u-zeta-dot); trace(uncoil-ghost, #1D4E89, 0.35)` |
+| `2` | `2 · Cross σ ≤ 1: Tail Refuses to Close` | `fit(w-uncoil-panel, @u-first4, uncoil-spiral, u-zeta-dot, pad=70)` | `@uncoil` | `@wall` | `@hud, @u-loupe` | `sweep(u-link-2, 0.01, 1.0, 0.2); sweep(u-link-3, 0.01, 1.0, 0.75); sweep(u-link-4, 0.01, 1.0, 1.3); trace(uncoil-spiral, #C0392B, 1.95)` |
+| `3` | `3 · Magnify the Outward Flare` | `fit(@u-loupe, u-zeta-dot, pad=72)` | `u-zeta-dot, @u-loupe` | `@wall, w-uncoil-panel, uncoil-ghost, uncoil-spiral` | `@hud, @u-first4` | `trace(u-zoom-chain, #C0392B); pulse(u-zeta-dot)` |
+| `4` | `4 · Explore the Wall Live` | `full` | `*` | `-` | `-` | `reset` |
 
 ---
 
@@ -43,7 +53,7 @@ Edit this file and save—Vite hot-reloads Level 19 in the browser immediately.
 
 | Step | Title | Chips | Formula | Narrative | Segue |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `Pressing Against the Vermilion Wall` | `$\sigma \to 1^+$ \| $\operatorname{Re}(s) = 1$` | `DIVERGENCE BOUNDARY :: \operatorname{Re}(s) = 1 \implies \lvert n^{-s} \rvert = \frac{1}{n}` | `Slide $s$ leftward until $\sigma$ touches $1$. The instant you arrive, every link length becomes $\frac{1}{n}$—the exact divergent harmonic staircase from Level 14.` | `Even with $t > 0$ spinning the links, watch what happens to the spiral.` |
-| `2` | `The Spiral Uncoils and Refuses to Settle` | `$\sum_{n=1}^N n^{-1-it}$` | `NON-CONVERGENT RING :: \sum_{n=1}^{N} n^{-1-it} \not\to \text{limit}` | `Look at the vermilion chain on the right: instead of tightening onto a point, the partial sums orbit endlessly on a wide, restless loop. // Push $\sigma < 1$, and the loops spiral *outward* into chaos.` | `Stop and ask the single most important question in complex analysis.` |
-| `3` | `A Formula Can Die While the Function Lives On` | `$\text{Series} \neq \text{Function}$` | `FORMULA BREAKDOWN :: \sum_{n=1}^{\infty} n^{-s} \text{ diverges on } \operatorname{Re}(s) \le 1` | `Here is the mental breakthrough that unlocks everything ahead: **a series is only one recipe for a function, not the function itself.** // Just as $\frac{1}{1-r}$ still makes sense at $r = -2$ even though $1 + r + r^2 + \cdots$ explodes there, $\zeta(s)$ lives smoothly past $\operatorname{Re}(s) = 1$.` | `Scrub $\sigma$ across $1.00$ yourself to witness the exact snap.` |
-| `4` | `Interactive Wall Probe` | `$\sigma \in [0.85, 2.50]$ \| $t \in [1, 22]$` | `WALL AT $\sigma = 1$ :: \text{Convergence requires } \operatorname{Re}(s) > 1` | `**Try this:** Slide $\sigma$ smoothly across $1.00$ from $1.25$ down to $0.85$ and watch the calm blue spiral snap into a flaring vermilion orbit the moment you cross the wall.` | `The base sum $\sum n^{-s}$ is dead at $\operatorname{Re}(s) = 1$—yet all the mystery zeros of the Riemann Hypothesis live to the *left* of this wall! In **Level 20**, we pull Level 16's alternating $\eta(s)$ key out of our pocket and breach the wall.` |
+| `1` | `The Vermilion Wall vs. Safe Coiling` | `$\operatorname{Re}(s) = 1$ \| $\sigma = 1.38$` | `DIVERGENCE BOUNDARY :: \operatorname{Re}(s) = 1 \implies \lvert n^{-s} \rvert = \frac{1}{n}` | `Slide $s$ leftward toward the vermilion wall $\operatorname{Re}(s) = 1$, where link lengths become $\frac{1}{n}$—the divergent harmonic staircase from Level 14. // For comparison, the dashed Prussian Blue spiral ($\sigma = 1.38$) still shrinks fast enough to lock onto a single point.` | `Now cross the vermilion wall to $\sigma < 1$ and watch the difference.` |
+| `2` | `Across the Wall, the Tail Refuses to Close` | `$\sigma \le 1$ \| $\sum_{n=1}^{N} n^{-s}$` | `NON-CONVERGENCE :: \sum_{n=1}^{\infty} n^{-\sigma - it} \text{ diverges for } \sigma \le 1` | `Bolt the first four vermilion links together and extend the tail to $N = 1500$. // Unlike the dashed blue spiral that collapses to a point, the vermilion chain stays wide open—orbiting at $\sigma = 1$ and flaring outward for $\sigma < 1$.` | `Zoom into the magnifier loupe to see the tail's behavior right around true $\zeta(s)$.` |
+| `3` | `Zoomed In: Flaring Away From True $\zeta(s)$` | `$\text{Series} \neq \text{Function}$` | `OUTWARD FLARE :: \bigl\lvert S_N(\sigma + it) - \zeta(\sigma + it) \bigr\rvert \sim \frac{N^{1-\sigma}}{t} \to \infty` | `Inside the magnifier, true $\zeta(s)$ sits calmly at the brass bullseye—yet the vermilion partial-sum tail **spirals outward away from it**! // **A series is only one recipe for a function, not the function itself.** $\zeta(s)$ still exists smoothly; only $\sum n^{-s}$ broke.` | `Scrub $\sigma$ across $1.00$ yourself to watch the magnifier flip from collapse to chaos.` |
+| `4` | `Interactive Wall Probe` | `$\sigma \in [0.80, 1.50]$ \| $t \in [1, 22]$` | `THREE REGIMES :: \sigma > 1\text{ (in)} \;\mid\; \sigma = 1\text{ (ring)} \;\mid\; \sigma < 1\text{ (out)}` | `**Try this:** Slide $\sigma$ smoothly from $1.30$ down to $0.85$ while watching the **Magnifier Loupe**: watch the tail switch from collapsing *into* $\zeta(s)$, to stalling on a permanent ring at $\sigma = 1.00$, to flaring *outward* below $1$.` | `The base sum $\sum n^{-s}$ is dead at $\operatorname{Re}(s) = 1$—yet all the mystery zeros of the Riemann Hypothesis live to the *left* of this wall! In **Level 20**, we pull Level 16's alternating $\eta(s)$ key out of our pocket and breach the wall.` |

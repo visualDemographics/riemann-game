@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import katex from 'katex';
 import { describe, expect, it } from 'vitest';
 import { LEVEL_CATALOG } from '../../src/scene/levelCatalog.ts';
 import {
@@ -9,25 +10,25 @@ import {
 } from '../../src/scene/parseSceneSpec.ts';
 
 describe('parseSceneSpec & Scene Runtime', () => {
-  it('catalogs Level 00 Overture + 100 levels with L00–L20 playable', () => {
+  it('catalogs Level 00 Overture + 100 levels with L00–L30 playable', () => {
     expect(LEVEL_CATALOG.length).toBe(101);
     const playable = LEVEL_CATALOG.filter((l) => l.playable).map((l) => l.number);
-    expect(playable).toEqual(Array.from({ length: 21 }, (_, i) => i));
+    expect(playable).toEqual(Array.from({ length: 31 }, (_, i) => i));
   });
 
-  it('parses all 21 R1 Markdown specs (L00–L20) and enforces deterministic bidirectional rollback', () => {
+  it('parses all 31 R1 Markdown specs (L00–L30) and enforces deterministic bidirectional rollback', () => {
     const files = fs
       .readdirSync(path.resolve('docs/levels'))
       .filter((f) => /^level_\d{3}_.+\.md$/.test(f))
       .sort();
-    expect(files.length).toBe(21);
+    expect(files.length).toBe(31);
 
     for (const f of files) {
       const md = fs.readFileSync(path.resolve('docs/levels', f), 'utf8');
       const spec = parseSceneSpec(md, f);
 
-      expect(spec.cues.length).toBe(4);
-      expect(spec.narrations.length).toBe(4);
+      expect(spec.cues.length).toBeGreaterThanOrEqual(4);
+      expect(spec.narrations.length).toBe(spec.cues.length);
       expect(spec.aliases['@hud']?.length).toBeGreaterThanOrEqual(3);
 
       // Step 1 (index 0): @hud must be hidden (opacity 0)
@@ -36,9 +37,10 @@ describe('parseSceneSpec & Scene Runtime', () => {
         expect(visStep1[hudId]).toBe(0);
       }
 
-      // Final step (index 3): Camera full + all objects opacity 1 + mandatory Segue + Try this prompt
-      expect(spec.narrations[3]?.segue?.trim().length).toBeGreaterThan(0);
-      expect(spec.narrations[3]?.narrative).toContain('**Try this:**');
+      // Final step: Camera full + all objects opacity 1 + mandatory Segue + Try this prompt
+      const lastIdx = spec.cues.length - 1;
+      expect(spec.narrations[lastIdx]?.segue?.trim().length).toBeGreaterThan(0);
+      expect(spec.narrations[lastIdx]?.narrative).toContain('**Try this:**');
       const assertBalancedBoldOutsideMath = (txt: string) => {
         const textChunks = txt.split(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$/g);
         for (const chunk of textChunks) {
@@ -49,12 +51,22 @@ describe('parseSceneSpec & Scene Runtime', () => {
       for (const nar of spec.narrations) {
         assertBalancedBoldOutsideMath(nar.narrative);
         if (nar.segue) assertBalancedBoldOutsideMath(nar.segue);
+        if (nar.formula?.label) {
+          // Formula card eyebrow labels render as uppercase plain text, never raw LaTeX
+          expect(nar.formula.label).not.toMatch(/[$\\]/);
+        }
+        if (nar.formula?.tex) {
+          // Every parsed formula must compile strictly in KaTeX (catches unescaped '|' splitting Markdown rows)
+          expect(() =>
+            katex.renderToString(nar.formula!.tex, { displayMode: true, strict: 'error', throwOnError: true }),
+          ).not.toThrow();
+        }
       }
-      const visFinal = computeVisibilityMap(spec, 3);
+      const visFinal = computeVisibilityMap(spec, lastIdx);
       for (const obj of spec.objects) {
         expect(visFinal[obj.id]).toBe(1);
       }
-      const vbFinal = computeCameraViewBox(spec, spec.cues[3].camera);
+      const vbFinal = computeCameraViewBox(spec, spec.cues[lastIdx].camera);
       expect(vbFinal).toEqual({ x: 0, y: 0, w: 1920, h: 1080 });
 
       // Bidirectional scrub 1 -> 3 -> 1 -> 4 -> 2 produces identical pure state for Step 1
@@ -110,7 +122,8 @@ describe('parseSceneSpec & Scene Runtime', () => {
       if (
         f === 'level_009_complex_exponents.md' ||
         f === 'level_010_zeta_atom.md' ||
-        f === 'level_017_complex_coiling.md'
+        f === 'level_017_complex_coiling.md' ||
+        /^level_0(2[1-9]|30)_/.test(f)
       ) {
         // Every guided step (Steps 1-3) must include real kinetic motion, not only pulse
         for (let stepIdx = 0; stepIdx < 3; stepIdx++) {
@@ -142,6 +155,53 @@ describe('parseSceneSpec & Scene Runtime', () => {
         expect(spec.cues[1].animate).toContainEqual({
           primitive: 'trace',
           args: ['coil-chain', '#1D4E89'],
+        });
+      }
+      if (f === 'level_018_meet_base_zeta.md') {
+        const ids = spec.objects.map((o) => o.id);
+        expect(ids).toEqual(
+          expect.arrayContaining(['w-link-1', 'w-link-2', 'w-link-3', 'w-link-4', 'w-zoom-loupe', 'w-zoom-chain']),
+        );
+        expect(spec.cues[1].hide).toContain('spiral-chain');
+        expect(spec.cues[2].animate).toContainEqual({
+          primitive: 'trace',
+          args: ['spiral-chain', '#1D4E89'],
+        });
+        expect(spec.cues[2].animate).toContainEqual({
+          primitive: 'trace',
+          args: ['w-zoom-chain', '#B07D2B'],
+        });
+      }
+      if (f === 'level_019_re_1_wall.md') {
+        expect(spec.cues.length).toBe(4);
+        const ids = spec.objects.map((o) => o.id);
+        expect(ids).toEqual(expect.arrayContaining(['uncoil-ghost', 'u-zoom-loupe', 'u-zoom-chain']));
+        expect(spec.cues[0].animate).toContainEqual({
+          primitive: 'trace',
+          args: ['uncoil-ghost', '#1D4E89', '0.35'],
+        });
+        expect(spec.cues[1].animate).toContainEqual({
+          primitive: 'trace',
+          args: ['uncoil-spiral', '#C0392B', '1.95'],
+        });
+      }
+      if (f === 'level_020_eta_sneak_through.md') {
+        expect(spec.cues.length).toBe(4);
+        const ids = spec.objects.map((o) => o.id);
+        expect(ids).toEqual(
+          expect.arrayContaining([
+            'eta-link-1',
+            'eta-link-2',
+            'eta-link-3',
+            'eta-link-4',
+            'eta-target',
+            'eta-zoom-loupe',
+            'eta-zoom-chain',
+          ]),
+        );
+        expect(spec.cues[0].animate).toContainEqual({
+          primitive: 'trace',
+          args: ['eta-spiral', '#2D6A4F', '1.95'],
         });
       }
     }

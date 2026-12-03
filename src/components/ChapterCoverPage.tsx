@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Compass, Layers, RotateCcw } from 'lucide-react';
 import { KatexBlock } from './KatexBlock.tsx';
 
-export type ChapterNumber = 1 | 2;
+export type ChapterNumber = 1 | 2 | 3;
 
 interface ChapterCoverPageProps {
   readonly chapter: ChapterNumber;
@@ -42,6 +42,13 @@ const CHAPTER_META: Record<
     title: 'Infinite Sums, Divergence & the First Breach',
     tex: '\\sum_{k=0}^{\\infty} r^k = \\frac{1}{1-r} \\;\\longrightarrow\\; \\zeta(s) = \\sum_{n=1}^{\\infty} \\frac{1}{n^s} \\;\\longrightarrow\\; \\zeta(s) = \\frac{\\eta(s)}{1 - 2^{1-s}}',
     cta: 'Start Chapter 2 (L11)',
+  },
+  3: {
+    badge: 'Chapter 03 · Levels 21 – 30',
+    eyebrow: 'CHAPTER 03 · CONFORMAL CALCULUS & CONTINUATION',
+    title: 'Why Analytic Continuation Is Uniquely Locked',
+    tex: 'u_x = v_y,\\; u_y = -v_x \\;\\longrightarrow\\; \\nabla^2 u = 0 \\;\\longrightarrow\\; \\text{Unique } \\zeta(s) \\text{ on } \\mathbb{C}',
+    cta: 'Start Chapter 3 (L21)',
   },
 };
 
@@ -212,6 +219,68 @@ function buildChapter2Curves(): readonly CoverCurve[] {
   return curves;
 }
 
+/** Chapter 3: Orthogonal conformal parabola fabric (w = z^2) + lighthouse pole winding. */
+function buildChapter3Curves(): readonly CoverCurve[] {
+  const curves: CoverCurve[] = [];
+
+  // 1. Orthogonal conformal parabolas under w = 0.45 * z^2 for grid x, y in [-1.8..1.8]
+  const coords = [-1.6, -1.2, -0.8, -0.4, 0, 0.4, 0.8, 1.2, 1.6];
+  coords.forEach((cVal, idx) => {
+    const vPts: Array<{ x: number; y: number }> = [];
+    const hPts: Array<{ x: number; y: number }> = [];
+    const samples = 120;
+    for (let i = 0; i <= samples; i++) {
+      const s = -1.7 + (i / samples) * 3.4;
+      // Vertical line z = cVal + i*s -> w = 0.45*(cVal^2 - s^2 + 2i*cVal*s)
+      vPts.push({
+        x: 0.45 * (cVal * cVal - s * s),
+        y: 0.45 * (2 * cVal * s),
+      });
+      // Horizontal line z = s + i*cVal -> w = 0.45*(s^2 - cVal^2 + 2i*s*cVal)
+      hPts.push({
+        x: 0.45 * (s * s - cVal * cVal),
+        y: 0.45 * (2 * s * cVal),
+      });
+    }
+    const startA = idx * 0.04;
+    curves.push({
+      pts: vPts,
+      color: cVal === 0 ? 'rgba(29, 78, 137, 0.72)' : 'rgba(29, 78, 137, 0.42)',
+      width: cVal === 0 ? 2.1 : 1.35,
+      startFrac: startA,
+      endFrac: Math.min(0.65, startA + 0.3),
+    });
+    const startB = 0.16 + idx * 0.04;
+    curves.push({
+      pts: hPts,
+      color: cVal === 0 ? 'rgba(176, 125, 43, 0.72)' : 'rgba(176, 125, 43, 0.44)',
+      width: cVal === 0 ? 2.1 : 1.35,
+      startFrac: startB,
+      endFrac: Math.min(0.8, startB + 0.3),
+    });
+  });
+
+  // 2. Concentric lighthouse winding orbits around origin pole (Forest Pine & Vermilion)
+  const loopRadii = [0.62, 1.05, 1.55];
+  loopRadii.forEach((rad, idx) => {
+    const pts: Array<{ x: number; y: number }> = [];
+    const samples = 160;
+    for (let i = 0; i <= samples; i++) {
+      const a = (i / samples) * Math.PI * 2;
+      pts.push({ x: rad * Math.cos(a), y: rad * Math.sin(a) });
+    }
+    curves.push({
+      pts,
+      color: idx === 0 ? 'rgba(192, 57, 43, 0.58)' : 'rgba(45, 106, 79, 0.48)',
+      width: idx === 0 ? 2.1 : 1.5,
+      startFrac: 0.52 + idx * 0.08,
+      endFrac: Math.min(1.0, 0.78 + idx * 0.08),
+    });
+  });
+
+  return curves;
+}
+
 export function ChapterCoverPage({
   chapter,
   onStart,
@@ -223,7 +292,12 @@ export function ChapterCoverPage({
   const meta = CHAPTER_META[chapter];
 
   const curves = useMemo(
-    () => (chapter === 1 ? buildChapter1Curves() : buildChapter2Curves()),
+    () =>
+      chapter === 1
+        ? buildChapter1Curves()
+        : chapter === 2
+          ? buildChapter2Curves()
+          : buildChapter3Curves(),
     [chapter],
   );
 

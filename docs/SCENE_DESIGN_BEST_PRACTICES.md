@@ -71,3 +71,14 @@ Before finalizing edits to any scene spec in `docs/scenes/`:
 4. **Atomic Labels**: Press **`I`** (or click **`IDs`**) in the browser to verify hovering a panel/card highlights the expected `Object ID` and hiding it hides its text cleanly.
 5. **Canonical Full Frame Finale**: Does the final step use `Camera: full`, `Show: *`, `Dim: -`, `Hide: -` so the reader always finishes on the complete, unclipped diagram?
 6. **Bidirectional Scrub Test**: Click Step `1 → 3 → 1 → 4 → 2` in the scrubber to verify zero stuck bars, zero floating labels, and smooth camera transitions.
+
+---
+
+## 7. Production Learnings from Worlds 0–2 (`L00–L20`)
+
+1. **Direct Endpoint Scaling (`sweep`)**: Animate `<line>` `(x2, y2)` and `<circle>` `r` attributes directly instead of `<g>` transform `scale` so strokes stay crisp and arrowheads never bloat (`L01`, `L10`, `L17`, `L18`).
+2. **Hide Static End-Position Duplicates**: When an arrow rotates (`spin`) or sweeps into place, hide any static arrow sitting at the target position (`L01` Step 2–3, `L02` Step 1–3).
+3. **Stepped Multi-Beat Cycles & Path Followers**: Use `spin(id, deg, speed, fromDeg, steps)` for discrete multi-step turns with pauses (`L02` 4-beat `× i` cycle), `sweep(id, from, to, delay)` for sequential head-to-tail builds (`L17`, `L18`), and `trace(pathId, color, followerId)` so vector tips ride the exact curve (`L08`, `L10`).
+4. **Auto-Framed Spirals & Optical Magnifier Loupes**: For partial-sum spirals (`L17`, `L18`), auto-fit both the main chain (`N = 160`) and a circular **Magnifier Loupe** centered on exact $\zeta(s)$ so the converging tail is always visible.
+5. **Chapter Covers, `Try this:` Prompts & Mandatory Segues**: Give every world an animated **Chapter Cover** (`#/chapter/N`), end every level's Step 4 with a concrete **`Try this:`** experiment and **Segue**, and keep `KeyN` / `KeyI` shortcuts active even when range sliders hold focus.
+6. **World-Scoped Regression QA**: Crystallize every user-feedback fix into `tests/scene/parseSceneSpec.test.ts` or `scripts/qa/verify.mjs` and run `npm run qa:changed` (or `npm run qa:w1` / `qa:w2`) during iteration.

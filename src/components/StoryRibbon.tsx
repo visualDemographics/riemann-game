@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import type { EngineParams } from '../engines/types.ts';
 import type { ParsedSceneSpec } from '../scene/types.ts';
+import type { ChapterNumber } from './ChapterCoverPage.tsx';
 
 interface StoryRibbonProps {
   readonly levelNumber: number;
@@ -11,6 +12,7 @@ interface StoryRibbonProps {
   readonly onChangeParams: (next: EngineParams) => void;
   readonly nextLevel?: { readonly number: number; readonly title: string };
   readonly onSelectLevel?: (levelNum: number) => void;
+  readonly onSelectChapter?: (chapter: ChapterNumber) => void;
 }
 
 export function StoryRibbon({
@@ -22,9 +24,12 @@ export function StoryRibbon({
   onChangeParams,
   nextLevel,
   onSelectLevel,
+  onSelectChapter,
 }: StoryRibbonProps) {
   const totalSteps = spec.cues.length;
   const isFinalStep = stepIndex === totalSteps - 1;
+  const nextChapterNum: ChapterNumber | null =
+    levelNumber === 10 ? 2 : levelNumber === 20 ? 3 : null;
 
   return (
     <section
@@ -78,11 +83,23 @@ export function StoryRibbon({
             {isFinalStep && nextLevel && onSelectLevel && (
               <button
                 type="button"
-                onClick={() => onSelectLevel(nextLevel.number)}
+                onClick={() => {
+                  if (nextChapterNum && onSelectChapter) {
+                    onSelectChapter(nextChapterNum);
+                  } else {
+                    onSelectLevel(nextLevel.number);
+                  }
+                }}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#B07D2B] bg-[#B07D2B] px-3 py-1 font-folio-mono text-xs font-semibold text-[#FCFBF7] transition hover:bg-[#966820]"
-                title={`Continue to L${String(nextLevel.number).padStart(2, '0')}: ${nextLevel.title}`}
+                title={
+                  nextChapterNum
+                    ? `Enter Chapter ${nextChapterNum} Cover`
+                    : `Continue to L${String(nextLevel.number).padStart(2, '0')}: ${nextLevel.title}`
+                }
               >
-                Next Level (L{String(nextLevel.number).padStart(2, '0')})
+                {nextChapterNum
+                  ? `Next: Chapter ${nextChapterNum}`
+                  : `Next Level (L${String(nextLevel.number).padStart(2, '0')})`}
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
@@ -356,8 +373,8 @@ export function StoryRibbon({
                       <span>σ = {params.sigma.toFixed(2)}</span>
                       <input
                         type="range"
-                        min={levelNumber === 20 ? 0.2 : levelNumber === 19 ? 0.85 : 1.1}
-                        max={levelNumber === 20 ? 1.5 : 2.5}
+                        min={levelNumber === 20 ? 0.2 : levelNumber === 19 ? 0.8 : 1.1}
+                        max={levelNumber === 20 ? 1.5 : levelNumber === 19 ? 1.5 : 2.5}
                         step={0.05}
                         value={params.sigma}
                         onChange={(e) =>
@@ -410,6 +427,135 @@ export function StoryRibbon({
                         }
                         className="w-24 accent-[#1D4E89]"
                       />
+                    </label>
+                  </>
+                )}
+                {levelNumber === 21 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>warp r = {params.r.toFixed(2)}</span>
+                      <input type="range" min={0} max={1} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>cell x₀ = {params.k.toFixed(2)}</span>
+                      <input type="range" min={-1} max={1} step={0.05} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 22 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>dir θ = {params.thetaDeg.toFixed(0)}°</span>
+                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>shear p = {params.p.toFixed(2)}</span>
+                      <input type="range" min={0.4} max={1.8} step={0.05} value={params.p} onChange={(e) => onChangeParams({ ...params, p: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 23 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>Re(z₀) = {params.sigma.toFixed(2)}</span>
+                      <input type="range" min={0.3} max={1.6} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>Im(z₀) = {params.t.toFixed(2)}</span>
+                      <input type="range" min={-1.0} max={1.0} step={0.05} value={params.t} onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 24 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>r = {params.r.toFixed(2)}</span>
+                      <input type="range" min={0.4} max={1.6} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#2D6A4F]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>θ = {params.thetaDeg.toFixed(0)}°</span>
+                      <input type="range" min={0} max={180} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 25 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>dist r = {params.r.toFixed(2)}</span>
+                      <input type="range" min={0} max={1.2} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>wedge α = {params.thetaDeg.toFixed(0)}°</span>
+                      <input type="range" min={30} max={120} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 26 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>center x₀ = {params.sigma.toFixed(2)}</span>
+                      <input type="range" min={-1.0} max={1.0} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>ring r = {params.r.toFixed(2)}</span>
+                      <input type="range" min={0.2} max={0.95} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 27 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>shift k = {params.k.toFixed(2)}</span>
+                      <input type="range" min={0} max={1.4} step={0.05} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>angle θ = {params.thetaDeg.toFixed(0)}°</span>
+                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 28 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>walk θ = {params.thetaDeg.toFixed(0)}°</span>
+                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>radius r = {params.r.toFixed(2)}</span>
+                      <input type="range" min={0.25} max={1.1} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 29 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>seam tweak k = {params.k.toFixed(2)}</span>
+                      <input type="range" min={0} max={0.6} step={0.02} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>shift σ = {params.sigma.toFixed(2)}</span>
+                      <input type="range" min={0.3} max={1.0} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
+                    </label>
+                  </>
+                )}
+
+                {levelNumber === 30 && (
+                  <>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>σ_min = {params.contMin.toFixed(2)}</span>
+                      <input type="range" min={-0.8} max={1.15} step={0.05} value={params.contMin} onChange={(e) => onChangeParams({ ...params, contMin: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
+                    </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>seam t = {params.t.toFixed(1)}</span>
+                      <input type="range" min={1.5} max={8.0} step={0.25} value={params.t} onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
                     </label>
                   </>
                 )}

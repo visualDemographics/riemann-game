@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Compass, Layers, RotateCcw } from 'lucide-react';
 import { c } from '../math/complex.ts';
 import { zeta } from '../math/zeta.ts';
+import type { ChapterNumber } from './ChapterCoverPage.tsx';
 import { KatexBlock } from './KatexBlock.tsx';
 
 interface LandingPageProps {
   readonly onStart: () => void;
-  readonly onSelectChapter: (chapter: 1 | 2) => void;
+  readonly onSelectChapter: (chapter: ChapterNumber) => void;
   readonly onOpenAtlas: () => void;
 }
 
@@ -325,6 +326,13 @@ export function LandingPage({ onStart, onSelectChapter, onOpenAtlas }: LandingPa
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#D8D2C5] bg-[#FCFBF7] px-3.5 py-2.5 font-folio-mono text-xs text-[#1A1917] transition hover:border-[#B07D2B]"
             >
               Ch. 2 · Geometric Series
+            </button>
+            <button
+              type="button"
+              onClick={() => onSelectChapter(3)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#D8D2C5] bg-[#FCFBF7] px-3.5 py-2.5 font-folio-mono text-xs text-[#1A1917] transition hover:border-[#B07D2B]"
+            >
+              Ch. 3 · Conformal Calculus
             </button>
           </div>
         </section>

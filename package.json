@@ -8,7 +8,12 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "test:e2e": "node scripts/verify_r1.mjs",
+    "test:e2e": "node scripts/qa/verify.mjs --all",
+    "qa:changed": "node scripts/qa/verify.mjs --changed",
+    "qa:w0": "node scripts/qa/verify.mjs --world=0",
+    "qa:w1": "node scripts/qa/verify.mjs --world=1",
+    "qa:w2": "node scripts/qa/verify.mjs --world=2",
+    "qa:w3": "node scripts/qa/verify.mjs --world=3",
     "lint:katex": "tsx scripts/lint_katex.ts",
     "lint:scenes": "tsx scripts/lint_scenes.ts",
     "gen:math": ".venv/bin/python scripts/generate_math_data.py"

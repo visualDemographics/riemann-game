@@ -8,9 +8,26 @@ if (!fs.existsSync(levelsDir)) {
   process.exit(1);
 }
 
+const worldArg = process.argv.slice(2).find((a) => a.startsWith('--world='));
+const targetWorlds = worldArg
+  ? new Set(
+      worldArg
+        .slice('--world='.length)
+        .split(',')
+        .map((s) => Number(s.trim()))
+        .filter((n) => Number.isInteger(n)),
+    )
+  : null;
+
 const files = fs
   .readdirSync(levelsDir)
   .filter((f) => /^level_\d{3}_.+\.md$/.test(f))
+  .filter((f) => {
+    if (!targetWorlds) return true;
+    const num = Number(f.slice(6, 9));
+    const world = num === 0 ? 0 : Math.ceil(num / 10);
+    return targetWorlds.has(world);
+  })
   .sort();
 
 if (files.length === 0) {

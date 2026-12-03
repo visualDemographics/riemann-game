@@ -11,11 +11,18 @@ Edit this file and save—Vite hot-reloads Level 20 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 20 // THE η(s) SNEAK-THROUGH"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 2 · ENGINE E2 · CRITICAL STRIP"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Scrub σ in (0.1, 1.5) and t inside the Critical Strip"` |
-| `strip-map` | `panel` | `110, 170, 760, 740` | Left s-plane highlighting the unlocked Critical Strip `0 < σ < 1` |
-| `pole-s1` | `node` | `460, 505, 70, 70` | Vermilion simple pole marker at `s = 1` where `(1 - 2^{1-s}) = 0` |
-| `eta-bridge` | `flow` | `870, 480 -> 1050, 480` | Brass algebraic bridge `ζ(s) = η(s) / (1 - 2^{1-s})` |
-| `eta-w-panel` | `panel` | `1050, 170, 760, 740` | Right w-plane showing alternating spiral `η(s)` and exact `ζ(s)` |
-| `eta-spiral` | `flow` | `1160, 260, 540, 560` | Forest Pine alternating partial-sum spiral `Σ (-1)^{n-1} n^{-s}` converging for `σ > 0` |
+| `strip-map` | `panel` | `70, 170, 490, 740` | Left s-plane highlighting the unlocked Critical Strip `0 < σ < 1` |
+| `pole-s1` | `node` | `320, 505, 70, 70` | Vermilion simple pole marker at `s = 1` where `(1 - 2^{1-s}) = 0` |
+| `eta-bridge` | `flow` | `560, 480 -> 630, 480` | Brass algebraic bridge `ζ(s) = η(s) / (1 - 2^{1-s})` |
+| `eta-w-panel` | `panel` | `630, 170, 610, 740` | Center w-plane showing alternating chain `η(s)` and exact `ζ(s)` |
+| `eta-link-1` | `vector` | `740, 360, 220, 120` | First odd term `+1` |
+| `eta-link-2` | `vector` | `860, 380, 200, 200` | Second even term `-2^(-s)` flipped by `180°` |
+| `eta-link-3` | `vector` | `820, 420, 200, 200` | Third odd term `+3^(-s)` |
+| `eta-link-4` | `vector` | `820, 440, 180, 180` | Fourth even term `-4^(-s)` flipped by `180°` |
+| `eta-spiral` | `flow` | `740, 300, 420, 460` | Forest Pine alternating partial-sum tail (`n = 5..4000`) converging for `σ > 0` |
+| `eta-target` | `node` | `880, 460, 140, 140` | Exact `η(s)` limit bullseye (lands at `0` on the first non-trivial zero!) |
+| `eta-zoom-loupe` | `panel` | `1290, 170, 560, 740` | Right optical magnifier loupe centered on exact `η(s)` |
+| `eta-zoom-chain` | `flow` | `1350, 290, 440, 440` | Magnified alternating tail (`n = 5..4000`) zig-zagging straight into `η(s)` |
 
 ---
 
@@ -25,7 +32,9 @@ Edit this file and save—Vite hot-reloads Level 20 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@strip` | `strip-map, pole-s1` |
-| `@etaview` | `eta-w-panel, eta-spiral` |
+| `@eta-first4` | `eta-link-1, eta-link-2, eta-link-3, eta-link-4` |
+| `@etaview` | `eta-w-panel, @eta-first4, eta-spiral, eta-target` |
+| `@eta-loupe` | `eta-zoom-loupe, eta-zoom-chain` |
 
 ---
 
@@ -33,9 +42,9 @@ Edit this file and save—Vite hot-reloads Level 20 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Flip Even Signs to η(s)` | `fit(@etaview, eta-bridge, pad=80)` | `@etaview, eta-bridge` | `@strip` | `@hud` | `flow(eta-bridge, #B07D2B, 2); trace(eta-spiral, #2D6A4F)` |
-| `2` | `2 · Divide by (1 - 2^{1-s})` | `fit(@strip, eta-bridge, pad=80)` | `@strip, eta-bridge` | `@etaview` | `@hud` | `pulse(pole-s1)` |
-| `3` | `3 · Critical Strip Unlocked` | `fit(@strip, @etaview, eta-bridge, pad=76)` | `@strip, @etaview, eta-bridge` | `-` | `@hud` | `pulse(strip-map, eta-spiral)` |
+| `1` | `1 · Flip Even Signs to η(s)` | `fit(eta-w-panel, @eta-first4, eta-spiral, eta-target, pad=70)` | `@etaview, eta-bridge` | `@strip` | `@hud, @eta-loupe` | `flow(eta-bridge, #B07D2B, 2); sweep(eta-link-2, 0.01, 1.0, 0.2); sweep(eta-link-3, 0.01, 1.0, 0.75); sweep(eta-link-4, 0.01, 1.0, 1.3); trace(eta-spiral, #2D6A4F, 1.95)` |
+| `2` | `2 · Divide by (1 - 2^{1-s})` | `fit(@strip, eta-bridge, pad=80)` | `@strip, eta-bridge` | `eta-w-panel, eta-spiral, eta-target` | `@hud, @eta-first4, @eta-loupe` | `flow(eta-bridge, #B07D2B, 2); pulse(pole-s1)` |
+| `3` | `3 · Magnify First Zero in Strip` | `fit(@eta-loupe, eta-target, pad=72)` | `eta-target, @eta-loupe` | `@strip, eta-w-panel, eta-spiral` | `@hud, @eta-first4, eta-bridge` | `trace(eta-zoom-chain, #2D6A4F, 0.25); pulse(eta-target)` |
 | `4` | `4 · Explore 0 < σ < 1` | `full` | `*` | `-` | `-` | `reset` |
 
 ---

@@ -58,12 +58,18 @@ function getPartialSumChain(sigma: number, t: number, maxN = 55) {
   const pts: Array<{ re: number; im: number }> = [{ re: 0, im: 0 }];
   let re = 0;
   let im = 0;
+  let nextSample = 1;
   for (let n = 1; n <= maxN; n++) {
     const r = Math.pow(n, -sigma);
     const angle = -t * Math.log(n);
     re += r * Math.cos(angle);
     im += r * Math.sin(angle);
-    pts.push({ re, im });
+    if (n <= 120 || n >= nextSample || n === maxN) {
+      pts.push({ re, im });
+      if (n > 120) {
+        nextSample = Math.max(n + 1, Math.round(n * 1.018));
+      }
+    }
   }
   return pts;
 }
@@ -188,19 +194,77 @@ export function PhasorArmEngine({
 
   const l18Math = useMemo(() => {
     const zExact = zeta(c(params.sigma, params.t));
-    const chain = getPartialSumChain(params.sigma, params.t, 55);
-    const scale = 155;
-    const cx = 1430;
-    const cy = 540;
-    const pathD = chain
-      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${(cx + p.re * scale).toFixed(1)} ${(cy - p.im * scale).toFixed(1)}`)
+    const chain = getPartialSumChain(params.sigma, params.t, 4000);
+    // Auto-frame inside center w-plane panel (x: 630..1240, y: 170..910)
+    let minRe = 0;
+    let maxRe = 1;
+    let minIm = 0;
+    let maxIm = 0;
+    for (const p of chain) {
+      if (p.re < minRe) minRe = p.re;
+      if (p.re > maxRe) maxRe = p.re;
+      if (p.im < minIm) minIm = p.im;
+      if (p.im > maxIm) maxIm = p.im;
+    }
+    const spanRe = Math.max(1.2, maxRe - minRe);
+    const spanIm = Math.max(0.9, maxIm - minIm);
+    const scale = Math.min(440 / spanRe, 460 / spanIm, 250);
+    const midRe = (minRe + maxRe) / 2;
+    const midIm = (minIm + maxIm) / 2;
+    const cx = 935 - midRe * scale;
+    const cy = 530 + midIm * scale;
+
+    const screenPts = chain.map((p) => ({
+      x: cx + p.re * scale,
+      y: cy - p.im * scale,
+    }));
+    // Curved extension begins at the tip of link 4 (+4^-s)
+    const pathD = screenPts
+      .slice(4)
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
       .join(' ');
-    return { zExact, limitX: cx + zExact.re * scale, limitY: cy - zExact.im * scale, pathD };
+
+    const links = screenPts.slice(0, 4).map((from, idx) => {
+      const to = screenPts[idx + 1];
+      return { n: idx + 1, x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    });
+
+    // Auto-fitted Optical Magnifier Loupe centered on exact zeta(s) inside right panel (cx=1570, cy=510)
+    const tail = chain.slice(4);
+    let maxTailDist = 0.08;
+    for (const p of tail) {
+      const d = Math.hypot(p.re - zExact.re, p.im - zExact.im);
+      if (d > maxTailDist) maxTailDist = d;
+    }
+    const zoomScale = 185 / maxTailDist;
+    const zoomFactor = Math.max(1.5, zoomScale / scale);
+    const zcx = 1570;
+    const zcy = 510;
+    const zoomPts = tail.map((p) => ({
+      x: zcx + (p.re - zExact.re) * zoomScale,
+      y: zcy - (p.im - zExact.im) * zoomScale,
+    }));
+    const zoomPathD = zoomPts
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+
+    return {
+      zExact,
+      originX: cx,
+      originY: cy,
+      limitX: cx + zExact.re * scale,
+      limitY: cy - zExact.im * scale,
+      pathD,
+      links,
+      zoomPathD,
+      zoomPts: zoomPts.slice(0, 22),
+      zoomFactor,
+    };
   }, [params.sigma, params.t]);
 
   const l17Math = useMemo(() => {
     const zExact = zeta(c(params.sigma, params.t));
-    const chain = getPartialSumChain(params.sigma, params.t, 160);
+    const chain = getPartialSumChain(params.sigma, params.t, 4000);
     // Auto-scale main chain cleanly inside left panel (x: 160..1100, y: 170..910)
     let minRe = 0;
     let maxRe = 1;
@@ -291,14 +355,84 @@ export function PhasorArmEngine({
   }, [params.sigma, params.t]);
 
   const l19Math = useMemo(() => {
-    const chain = getPartialSumChain(params.sigma, params.t, 48);
-    const scale = 115;
-    const cx = 1430;
-    const cy = 540;
-    const pathD = chain
+    const zExact = zeta(c(params.sigma, params.t));
+    const chain = getPartialSumChain(params.sigma, params.t, 1500);
+    const ghostChain = getPartialSumChain(1.38, params.t, 4000);
+
+    // Auto-frame inside center w-uncoil-panel (x: 630..1240, y: 170..910)
+    let minRe = 0;
+    let maxRe = 1;
+    let minIm = 0;
+    let maxIm = 0;
+    for (const p of chain) {
+      if (p.re < minRe) minRe = p.re;
+      if (p.re > maxRe) maxRe = p.re;
+      if (p.im < minIm) minIm = p.im;
+      if (p.im > maxIm) maxIm = p.im;
+    }
+    const spanRe = Math.max(1.2, maxRe - minRe);
+    const spanIm = Math.max(0.9, maxIm - minIm);
+    const scale = Math.min(430 / spanRe, 450 / spanIm, 230);
+    const midRe = (minRe + maxRe) / 2;
+    const midIm = (minIm + maxIm) / 2;
+    const cx = 935 - midRe * scale;
+    const cy = 530 + midIm * scale;
+
+    const screenPts = chain.map((p) => ({
+      x: cx + p.re * scale,
+      y: cy - p.im * scale,
+    }));
+    const pathD = screenPts
+      .slice(4)
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+
+    const ghostPathD = ghostChain
       .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${(cx + p.re * scale).toFixed(1)} ${(cy - p.im * scale).toFixed(1)}`)
       .join(' ');
-    return { pathD, diverges: params.sigma <= 1.0 };
+
+    const links = screenPts.slice(0, 4).map((from, idx) => {
+      const to = screenPts[idx + 1];
+      return { n: idx + 1, x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    });
+
+    // Optical Magnifier Loupe centered on exact analytic zeta(s) inside right panel (cx=1570, cy=510)
+    const tail = chain.slice(4);
+    let maxTailDist = 0.12;
+    for (const p of tail) {
+      const d = Math.hypot(p.re - zExact.re, p.im - zExact.im);
+      if (d > maxTailDist) maxTailDist = d;
+    }
+    const zoomScale = 185 / maxTailDist;
+    const zoomFactor = Math.max(1.2, zoomScale / scale);
+    const zcx = 1570;
+    const zcy = 510;
+    const zoomPts = tail.map((p) => ({
+      x: zcx + (p.re - zExact.re) * zoomScale,
+      y: zcy - (p.im - zExact.im) * zoomScale,
+    }));
+    const zoomPathD = zoomPts
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+
+    const diverges = params.sigma <= 1.0;
+    const regime = params.sigma < 0.99 ? 'flare' : params.sigma <= 1.01 ? 'orbit' : 'converge';
+
+    return {
+      zExact,
+      originX: cx,
+      originY: cy,
+      limitX: cx + zExact.re * scale,
+      limitY: cy - zExact.im * scale,
+      pathD,
+      ghostPathD,
+      links,
+      zoomPathD,
+      zoomPts: zoomPts.slice(0, 26),
+      zoomFactor,
+      diverges,
+      regime,
+    };
   }, [params.sigma, params.t]);
 
   // Derived coordinates for L02–L09
@@ -624,45 +758,107 @@ export function PhasorArmEngine({
 
       {levelNumber === 18 && (
         <>
+          <defs>
+            <clipPath id="l18-zoom-clip">
+              <circle cx="1570" cy="510" r="215" />
+            </clipPath>
+          </defs>
           <g data-id="s-plane-panel">
-            <rect x="110" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="150" y1="540" x2="830" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="340" y1="210" x2="340" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <rect x="70" y="170" width="490" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="95" y1={540} x2="535" y2={540} stroke="#D8D2C5" strokeWidth="2" />
+            <line x1="190" y1="210" x2="190" y2="870" stroke="#D8D2C5" strokeWidth="2" />
           </g>
           <g data-id="safe-half-plane">
-            <rect x="510" y="190" width="340" height="700" fill="#2D6A4F" fillOpacity="0.12" stroke="#2D6A4F" strokeOpacity="0.45" strokeWidth="2" />
-            <circle cx={340 + params.sigma * 140} cy={540 - params.t * 11} r="13" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="3" />
+            <rect x="290" y="190" width="250" height="700" fill="#2D6A4F" fillOpacity="0.12" stroke="#2D6A4F" strokeOpacity="0.45" strokeWidth="2" />
+            <circle cx={190 + params.sigma * 100} cy={540 - params.t * 11} r="12" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="3" />
           </g>
           <g data-id="wall-re-1">
-            <line x1="510" y1="190" x2="510" y2="890" stroke="#C0392B" strokeWidth="6" />
+            <line x1="290" y1="190" x2="290" y2="890" stroke="#C0392B" strokeWidth="6" />
           </g>
           <g data-id="w-plane-panel">
-            <rect x="1050" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="1090" y1="540" x2="1770" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="1430" y1="210" x2="1430" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <rect x="630" y="170" width="610" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="655" y1={l18Math.originY} x2="1215" y2={l18Math.originY} stroke="#D8D2C5" strokeWidth="2" />
+            <line x1={l18Math.originX} y1="210" x2={l18Math.originX} y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <circle cx={l18Math.originX} cy={l18Math.originY} r="5.5" fill="#8C857B" />
           </g>
+          {l18Math.links.map((lk) => (
+            <g key={lk.n} data-id={`w-link-${lk.n}`} data-origin={`${lk.x1} ${lk.y1}`}>
+              <line
+                x1={lk.x1}
+                y1={lk.y1}
+                x2={lk.x2}
+                y2={lk.y2}
+                stroke={lk.n % 2 === 1 ? '#1D4E89' : '#2D6A4F'}
+                strokeWidth={Math.max(3, 5.5 - lk.n * 0.55)}
+                markerEnd={lk.n % 2 === 1 ? 'url(#arrow-blue)' : 'url(#arrow-pine)'}
+              />
+              <circle cx={lk.x2} cy={lk.y2} r="4" fill="#FCFBF7" stroke="#1A1917" strokeWidth="1.6" />
+            </g>
+          ))}
           <g data-id="zeta-limit-dot">
-            <circle cx={l18Math.limitX} cy={l18Math.limitY} r="15" fill="#B07D2B" fillOpacity="0.25" stroke="#B07D2B" strokeWidth="3" />
-            <circle cx={l18Math.limitX} cy={l18Math.limitY} r="6" fill="#B07D2B" />
+            <circle cx={l18Math.limitX} cy={l18Math.limitY} r="22" fill="none" stroke="#B07D2B" strokeDasharray="4 4" strokeWidth="2" />
+            <circle cx={l18Math.limitX} cy={l18Math.limitY} r="10" fill="#B07D2B" fillOpacity="0.28" stroke="#B07D2B" strokeWidth="2.5" />
+            <circle cx={l18Math.limitX} cy={l18Math.limitY} r="4.5" fill="#B07D2B" />
+          </g>
+          <g data-id="w-zoom-loupe">
+            <rect x="1290" y="170" width="560" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#B07D2B" strokeOpacity="0.55" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="218" fill="#FCFBF7" stroke="#B07D2B" strokeWidth="3" />
+            <line x1="1355" y1="510" x2="1785" y2="510" stroke="#D8D2C5" strokeDasharray="5 5" strokeWidth="1.5" />
+            <line x1="1570" y1="295" x2="1570" y2="725" stroke="#D8D2C5" strokeDasharray="5 5" strokeWidth="1.5" />
+            <circle cx="1570" cy="510" r="9" fill="#B07D2B" fillOpacity="0.28" stroke="#B07D2B" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="4" fill="#B07D2B" />
           </g>
         </>
       )}
 
       {levelNumber === 19 && (
         <>
+          <defs>
+            <clipPath id="l19-zoom-clip">
+              <circle cx="1570" cy="510" r="215" />
+            </clipPath>
+          </defs>
           <g data-id="s-wall-panel">
-            <rect x="110" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="150" y1="540" x2="830" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="340" y1="210" x2="340" y2="870" stroke="#D8D2C5" strokeWidth="2" />
-            <circle cx={340 + params.sigma * 160} cy={540 - params.t * 11} r="13" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} stroke="#FCFBF7" strokeWidth="3" />
+            <rect x="70" y="170" width="490" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="95" y1="540" x2="535" y2="540" stroke="#D8D2C5" strokeWidth="2" />
+            <line x1="190" y1="210" x2="190" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <circle cx={190 + params.sigma * 100} cy={540 - params.t * 11} r="12" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} stroke="#FCFBF7" strokeWidth="3" />
           </g>
           <g data-id="red-barrier">
-            <line x1="500" y1="190" x2="500" y2="890" stroke="#C0392B" strokeWidth="8" />
+            <line x1="290" y1="190" x2="290" y2="890" stroke="#C0392B" strokeWidth="8" />
           </g>
           <g data-id="w-uncoil-panel">
-            <rect x="1050" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="1090" y1="540" x2="1770" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="1430" y1="210" x2="1430" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <rect x="630" y="170" width="610" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="655" y1={l19Math.originY} x2="1215" y2={l19Math.originY} stroke="#D8D2C5" strokeWidth="2" />
+            <line x1={l19Math.originX} y1="210" x2={l19Math.originX} y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <circle cx={l19Math.originX} cy={l19Math.originY} r="5.5" fill="#8C857B" />
+          </g>
+          {l19Math.links.map((lk) => (
+            <g key={lk.n} data-id={`u-link-${lk.n}`} data-origin={`${lk.x1} ${lk.y1}`}>
+              <line
+                x1={lk.x1}
+                y1={lk.y1}
+                x2={lk.x2}
+                y2={lk.y2}
+                stroke={l19Math.diverges ? '#C0392B' : '#1D4E89'}
+                strokeWidth={Math.max(3, 5.5 - lk.n * 0.55)}
+                markerEnd={l19Math.diverges ? 'url(#arrow-red)' : 'url(#arrow-blue)'}
+              />
+              <circle cx={lk.x2} cy={lk.y2} r="4" fill="#FCFBF7" stroke="#1A1917" strokeWidth="1.6" />
+            </g>
+          ))}
+          <g data-id="u-zeta-dot">
+            <circle cx={l19Math.limitX} cy={l19Math.limitY} r="20" fill="none" stroke="#B07D2B" strokeDasharray="4 4" strokeWidth="2" />
+            <circle cx={l19Math.limitX} cy={l19Math.limitY} r="8" fill="#B07D2B" fillOpacity="0.3" stroke="#B07D2B" strokeWidth="2.5" />
+            <circle cx={l19Math.limitX} cy={l19Math.limitY} r="4" fill="#B07D2B" />
+          </g>
+          <g data-id="u-zoom-loupe">
+            <rect x="1290" y="170" width="560" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke={l19Math.diverges ? '#C0392B' : '#1D4E89'} strokeOpacity="0.55" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="218" fill="#FCFBF7" stroke={l19Math.diverges ? '#C0392B' : '#B07D2B'} strokeWidth="3" />
+            <line x1="1355" y1="510" x2="1785" y2="510" stroke="#D8D2C5" strokeDasharray="5 5" strokeWidth="1.5" />
+            <line x1="1570" y1="295" x2="1570" y2="725" stroke="#D8D2C5" strokeDasharray="5 5" strokeWidth="1.5" />
+            <circle cx="1570" cy="510" r="9" fill="#B07D2B" fillOpacity="0.28" stroke="#B07D2B" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="4" fill="#B07D2B" />
           </g>
         </>
       )}
@@ -775,17 +971,34 @@ export function PhasorArmEngine({
       {levelNumber === 18 && (
         <>
           <g data-id="bridge-zeta">
-            <path id="bridge-zeta" d="M 870 540 L 1050 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
+            <path id="bridge-zeta" d="M 560 540 L 630 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
           </g>
           <g data-id="spiral-chain">
             <path id="spiral-chain" d={l18Math.pathD} fill="none" stroke="#1D4E89" strokeWidth="3.5" />
           </g>
+          <g data-id="w-zoom-chain" clipPath="url(#l18-zoom-clip)">
+            <path id="w-zoom-chain" d={l18Math.zoomPathD} fill="none" stroke="#B07D2B" strokeWidth="3" />
+            {l18Math.zoomPts.map((pt, idx) => (
+              <circle key={idx} cx={pt.x} cy={pt.y} r="3.5" fill="#1D4E89" />
+            ))}
+          </g>
         </>
       )}
       {levelNumber === 19 && (
-        <g data-id="uncoil-spiral">
-          <path id="uncoil-spiral" d={l19Math.pathD} fill="none" stroke={l19Math.diverges ? '#C0392B' : '#1D4E89'} strokeWidth="3.5" />
-        </g>
+        <>
+          <g data-id="uncoil-ghost">
+            <path id="uncoil-ghost" d={l19Math.ghostPathD} fill="none" stroke="#1D4E89" strokeOpacity="0.7" strokeDasharray="5 4" strokeWidth="2.8" />
+          </g>
+          <g data-id="uncoil-spiral">
+            <path id="uncoil-spiral" d={l19Math.pathD} fill="none" stroke={l19Math.diverges ? '#C0392B' : '#1D4E89'} strokeWidth="3" />
+          </g>
+          <g data-id="u-zoom-chain" clipPath="url(#l19-zoom-clip)">
+            <path id="u-zoom-chain" d={l19Math.zoomPathD} fill="none" stroke={l19Math.diverges ? '#C0392B' : '#1D4E89'} strokeWidth="2.8" />
+            {l19Math.zoomPts.map((pt, idx) => (
+              <circle key={idx} cx={pt.x} cy={pt.y} r="3.2" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} />
+            ))}
+          </g>
+        </>
       )}
     </>
   );
@@ -927,32 +1140,72 @@ export function PhasorArmEngine({
             </text>
           ))}
           <text data-owner="coil-angles" x="195" y="832" fill="#B07D2B" fontSize="18" fontWeight="700">Each joint bends clockwise by Δθ_n = -t ln(n)</text>
-          <text data-owner="coil-chain" x="195" y="868" fill="#1D4E89" fontSize="19">s = {params.sigma.toFixed(2)} + {params.t.toFixed(1)}i (N = 50)</text>
+          <text data-owner="coil-chain" x="195" y="868" fill="#1D4E89" fontSize="19">s = {params.sigma.toFixed(2)} + {params.t.toFixed(1)}i (N = 4000)</text>
           <text data-owner="coil-target" x={l17Math.limitX + 18} y={l17Math.limitY - 14} fill="#B07D2B" fontSize="18" fontWeight="700">ζ(s)</text>
           <text data-owner="coil-zoom" x="1195" y="218" fill="#B07D2B" fontSize="20" fontWeight="700">{l17Math.zoomFactor.toFixed(1)}× MAGNIFIER · SPIRAL EYE</text>
           <text data-owner="coil-zoom" x="1195" y="830" fill="#B07D2B" fontSize="19" fontWeight="700">ζ(s) = {l17Math.zExact.re.toFixed(4)} + {l17Math.zExact.im.toFixed(4)}i</text>
-          <text data-owner="coil-zoom-chain" x="1195" y="865" fill="#5E5A52" fontSize="17">Tail links n = 5..160 coiling onto ζ(s)</text>
+          <text data-owner="coil-zoom-chain" x="1195" y="865" fill="#5E5A52" fontSize="17">Tail links n = 5..4000 coiling onto ζ(s)</text>
         </>
       )}
       {levelNumber === 18 && (
         <>
-          <text data-owner="s-plane-panel" x="145" y="218" fill="#5E5A52" fontSize="22" fontWeight="700">s-PLANE (SAFE HARBOR)</text>
-          <text data-owner="safe-half-plane" x="535" y="255" fill="#2D6A4F" fontSize="22" fontWeight="700">Re(s) &gt; 1 (Convergent)</text>
-          <text data-owner="safe-half-plane" x={365 + params.sigma * 140} y={525 - params.t * 11} fill="#1D4E89" fontSize="19" fontWeight="700">s = {params.sigma.toFixed(2)} + {params.t.toFixed(1)}i</text>
-          <text data-owner="wall-re-1" x="410" y="865" fill="#C0392B" fontSize="21" fontWeight="700">Re(s) = 1</text>
-          <text data-owner="bridge-zeta" x="890" y="515" fill="#B07D2B" fontSize="22" fontWeight="700">Σ n^(-s)</text>
-          <text data-owner="w-plane-panel" x="1085" y="218" fill="#5E5A52" fontSize="22" fontWeight="700">w-PLANE (ZETA SPIRAL)</text>
-          <text data-owner="spiral-chain" x="1085" y="860" fill="#1D4E89" fontSize="20">Partial Sum Chain (N = 55)</text>
-          <text data-owner="zeta-limit-dot" x="1085" y="822" fill="#B07D2B" fontSize="20" fontWeight="700">ζ(s) = {l18Math.zExact.re.toFixed(4)} + {l18Math.zExact.im.toFixed(4)}i</text>
+          <text data-owner="s-plane-panel" x="95" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">s-PLANE (SAFE HARBOR)</text>
+          <text data-owner="safe-half-plane" x="305" y="255" fill="#2D6A4F" fontSize="19" fontWeight="700">Re(s) &gt; 1 (Convergent)</text>
+          <text data-owner="safe-half-plane" x={208 + params.sigma * 100} y={525 - params.t * 11} fill="#1D4E89" fontSize="17" fontWeight="700">s = {params.sigma.toFixed(2)} + {params.t.toFixed(1)}i</text>
+          <text data-owner="wall-re-1" x="210" y="865" fill="#C0392B" fontSize="19" fontWeight="700">Re(s) = 1</text>
+          <text data-owner="bridge-zeta" x="562" y="515" fill="#B07D2B" fontSize="17" fontWeight="700">Σ n^(-s)</text>
+          <text data-owner="w-plane-panel" x="660" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">w-PLANE (ZETA SPIRAL)</text>
+          {l18Math.links.map((lk) => (
+            <text
+              key={`l18-lbl-${lk.n}`}
+              data-owner={`w-link-${lk.n}`}
+              x={(lk.x1 + lk.x2) / 2 + 6}
+              y={(lk.y1 + lk.y2) / 2 - 8}
+              fill={lk.n % 2 === 1 ? '#1D4E89' : '#2D6A4F'}
+              fontSize="16"
+              fontWeight="700"
+            >
+              {lk.n === 1 ? '+1' : `+${lk.n}^(-s)`}
+            </text>
+          ))}
+          <text data-owner="spiral-chain" x="660" y="865" fill="#1D4E89" fontSize="18">Partial Sum Chain (N = 4000)</text>
+          <text data-owner="zeta-limit-dot" x="660" y="830" fill="#B07D2B" fontSize="18" fontWeight="700">ζ(s) = {l18Math.zExact.re.toFixed(4)} + {l18Math.zExact.im.toFixed(4)}i</text>
+          <text data-owner="w-zoom-loupe" x="1320" y="218" fill="#B07D2B" fontSize="20" fontWeight="700">{l18Math.zoomFactor.toFixed(1)}× MAGNIFIER · SPIRAL EYE</text>
+          <text data-owner="w-zoom-loupe" x="1320" y="830" fill="#B07D2B" fontSize="18" fontWeight="700">ζ(s) = {l18Math.zExact.re.toFixed(4)} + {l18Math.zExact.im.toFixed(4)}i</text>
+          <text data-owner="w-zoom-chain" x="1320" y="865" fill="#5E5A52" fontSize="17">Tail links n = 5..4000 coiling onto ζ(s)</text>
         </>
       )}
       {levelNumber === 19 && (
         <>
-          <text data-owner="s-wall-panel" x="145" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">s-PLANE (σ = {params.sigma.toFixed(2)})</text>
-          <text data-owner="red-barrier" x="385" y="865" fill="#C0392B" fontSize="21" fontWeight="700">Re(s) = 1 WALL</text>
-          <text data-owner="w-uncoil-panel" x="1085" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">w-PLANE PARTIAL SUMS</text>
-          <text data-owner="uncoil-spiral" x="1085" y="860" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} fontSize="20" fontWeight="700">
-            {l19Math.diverges ? 'DIVERGING: Spiral uncoils at σ ≤ 1' : 'CONVERGING: σ > 1 stays coiled'}
+          <text data-owner="s-wall-panel" x="95" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">s-PLANE (σ = {params.sigma.toFixed(2)})</text>
+          <text data-owner="s-wall-panel" x={208 + params.sigma * 100} y={525 - params.t * 11} fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} fontSize="17" fontWeight="700">s = {params.sigma.toFixed(2)} + {params.t.toFixed(1)}i</text>
+          <text data-owner="red-barrier" x="210" y="865" fill="#C0392B" fontSize="19" fontWeight="700">Re(s) = 1 WALL</text>
+          <text data-owner="w-uncoil-panel" x="660" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">w-PLANE (N = 1500)</text>
+          {l19Math.links.map((lk) => (
+            <text
+              key={`l19-lbl-${lk.n}`}
+              data-owner={`u-link-${lk.n}`}
+              x={(lk.x1 + lk.x2) / 2 + 6}
+              y={(lk.y1 + lk.y2) / 2 - 8}
+              fill={l19Math.diverges ? '#C0392B' : '#1D4E89'}
+              fontSize="15"
+              fontWeight="700"
+            >
+              {lk.n === 1 ? '+1' : `+${lk.n}^(-s)`}
+            </text>
+          ))}
+          <text data-owner="uncoil-ghost" x="660" y="828" fill="#1D4E89" fontSize="16">Dashed Blue: Convergent σ = 1.38 reference</text>
+          <text data-owner="uncoil-spiral" x="660" y="865" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} fontSize="18" fontWeight="700">
+            {l19Math.regime === 'flare'
+              ? 'DIVERGING (σ < 1): Tail flares outward'
+              : l19Math.regime === 'orbit'
+                ? 'BOUNDARY (σ = 1): Stuck on permanent orbit'
+                : 'CONVERGING (σ > 1): Tail collapses onto ζ(s)'}
+          </text>
+          <text data-owner="u-zoom-loupe" x="1320" y="218" fill={l19Math.diverges ? '#C0392B' : '#B07D2B'} fontSize="20" fontWeight="700">{l19Math.zoomFactor.toFixed(1)}× MAGNIFIER · TAIL vs ζ(s)</text>
+          <text data-owner="u-zoom-loupe" x="1320" y="828" fill="#B07D2B" fontSize="18" fontWeight="700">True ζ(s) = {l19Math.zExact.re.toFixed(4)} + {l19Math.zExact.im.toFixed(4)}i</text>
+          <text data-owner="u-zoom-chain" x="1320" y="865" fill={l19Math.diverges ? '#C0392B' : '#1D4E89'} fontSize="17">
+            {l19Math.diverges ? 'Tail NEVER reaches center bullseye ζ(s)' : 'Tail spirals straight into center bullseye ζ(s)'}
           </text>
         </>
       )}

@@ -17,10 +17,10 @@ Edit this file and save—Vite hot-reloads Level 17 in the browser immediately.
 | `coil-link-3` | `vector` | `420, 340, 260, 260` | Third vector `+3^(-s)` bolted head-to-tail onto `+2^(-s)` |
 | `coil-link-4` | `vector` | `380, 360, 240, 240` | Fourth vector `+4^(-s)` bolted head-to-tail onto `+3^(-s)` |
 | `coil-angles` | `flow` | `260, 230, 780, 560` | Brass angle-turn arcs at each joint showing the clockwise bend `-t ln n` |
-| `coil-chain` | `flow` | `260, 230, 780, 560` | Curved spiral extension `n = 5..160` continuing smoothly from the tip of `+4^(-s)` |
+| `coil-chain` | `flow` | `260, 230, 780, 560` | Curved spiral extension `n = 5..4000` continuing smoothly from the tip of `+4^(-s)` |
 | `coil-target` | `node` | `540, 380, 260, 240` | Burnished Brass limit bullseye `ζ(s)` inside the eye of the spiral |
 | `coil-zoom` | `panel` | `1160, 170, 600, 740` | Live optical magnifier loupe zoomed directly onto the spiral eye around `ζ(s)` |
-| `coil-zoom-chain` | `flow` | `1210, 250, 500, 500` | Magnified tail links (`n = 5..160`) coiling into the glowing bullseye `ζ(s)` |
+| `coil-zoom-chain` | `flow` | `1210, 250, 500, 500` | Magnified tail links (`n = 5..4000`) coiling into the glowing bullseye `ζ(s)` |
 
 ---
 

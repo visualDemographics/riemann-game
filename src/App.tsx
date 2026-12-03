@@ -16,6 +16,9 @@ const PhasorArmEngine = lazy(() =>
 const SeriesBlockEngine = lazy(() =>
   import('./engines/E2/SeriesBlockEngine.tsx').then((m) => ({ default: m.SeriesBlockEngine })),
 );
+const ConformalGridEngine = lazy(() =>
+  import('./engines/E3/ConformalGridEngine.tsx').then((m) => ({ default: m.ConformalGridEngine })),
+);
 
 type AppRoute =
   | { readonly kind: 'landing' }
@@ -27,7 +30,7 @@ function parseRouteFromHash(): AppRoute {
   if (!hash || hash === '#' || hash === '#/' || hash === '#/landing' || hash === '#/level/000') {
     return { kind: 'landing' };
   }
-  const chMatch = hash.match(/^#\/chapter\/([12])$/);
+  const chMatch = hash.match(/^#\/chapter\/([123])$/);
   if (chMatch) {
     return { kind: 'chapter', chapter: Number(chMatch[1]) as ChapterNumber };
   }
@@ -54,10 +57,20 @@ function defaultParamsForLevel(levelNum: number): EngineParams {
   if (levelNum === 14) return { k: 1, sigma: 1.5, t: 6.0, n: 4, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 1.0 };
   if (levelNum === 15) return { k: 1, sigma: 1.5, t: 6.0, n: 6, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
   if (levelNum === 16) return { k: 1, sigma: 1.5, t: 6.0, n: 14, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 1.0 };
-  if (levelNum === 17) return { k: 1, sigma: 1.18, t: 2.2, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
-  if (levelNum === 18) return { k: 1, sigma: 2.0, t: 14.0, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
-  if (levelNum === 19) return { k: 1, sigma: 0.95, t: 10.0, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
-  if (levelNum === 20) return { k: 1, sigma: 0.5, t: 14.13, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
+  if (levelNum === 17) return { k: 1, sigma: 1.32, t: 3.4, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
+  if (levelNum === 18) return { k: 1, sigma: 1.35, t: 3.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
+  if (levelNum === 19) return { k: 1, sigma: 0.92, t: 3.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
+  if (levelNum === 20) return { k: 1, sigma: 0.5, t: 14.1347, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
+  if (levelNum === 21) return { k: 0.4, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 22) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 23) return { k: 1, sigma: 1.1, t: 0.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 24) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 35, r: 1.1, p: 1.0 };
+  if (levelNum === 25) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 90, r: 0.0, p: 1.0 };
+  if (levelNum === 26) return { k: 1, sigma: 0.35, t: 0.2, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.55, p: 1.0 };
+  if (levelNum === 27) return { k: 0.8, sigma: 0.3, t: 0.2, n: 3, contMin: -0.4, thetaDeg: 30, r: 0.7, p: 1.0 };
+  if (levelNum === 28) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 240, r: 0.55, p: 1.0 };
+  if (levelNum === 29) return { k: 0.0, sigma: 0.65, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.8, p: 1.0 };
+  if (levelNum === 30) return { k: 1, sigma: 1.0, t: 3.0, n: 3, contMin: -0.5, thetaDeg: 45, r: 1.0, p: 1.0 };
   return { k: 1.0, sigma: 1.5, t: 6.0, n: 2, contMin: -0.4, thetaDeg: 90, r: 1.0, p: 2.0 };
 }
 
@@ -166,7 +179,7 @@ export default function App() {
   }
 
   if (route.kind === 'chapter') {
-    const startLevel = route.chapter === 1 ? 1 : 11;
+    const startLevel = route.chapter === 1 ? 1 : route.chapter === 2 ? 11 : 21;
     return (
       <>
         <ChapterCoverPage
@@ -282,7 +295,15 @@ export default function App() {
                   </div>
                 }
               >
-                {catalogEntry?.engine === 'E2' ? (
+                {catalogEntry?.engine === 'E3' ? (
+                  <ConformalGridEngine
+                    levelNumber={levelNumber}
+                    spec={spec}
+                    stepIndex={stepIndex}
+                    params={params}
+                    inspectorOpen={inspectorOpen}
+                  />
+                ) : catalogEntry?.engine === 'E2' ? (
                   <SeriesBlockEngine
                     levelNumber={levelNumber}
                     spec={spec}
@@ -317,6 +338,7 @@ export default function App() {
               onChangeParams={setParams}
               nextLevel={nextPlayable}
               onSelectLevel={selectLevel}
+              onSelectChapter={selectChapter}
             />
           )}
         </div>
@@ -338,7 +360,15 @@ export default function App() {
         {spec && (
           <div className="w-full max-w-[1600px] border border-[#D8D2C5] rounded-[2px] overflow-hidden">
             <Suspense fallback={<div className="aspect-video w-full bg-[#FCFBF7]" />}>
-              {catalogEntry?.engine === 'E2' ? (
+              {catalogEntry?.engine === 'E3' ? (
+                <ConformalGridEngine
+                  levelNumber={levelNumber}
+                  spec={spec}
+                  stepIndex={stepIndex}
+                  params={params}
+                  inspectorOpen={inspectorOpen}
+                />
+              ) : catalogEntry?.engine === 'E2' ? (
                 <SeriesBlockEngine
                   levelNumber={levelNumber}
                   spec={spec}

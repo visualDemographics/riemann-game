@@ -115,24 +115,94 @@ export function SeriesBlockEngine({
     const s = c(params.sigma, params.t);
     const etaVal = eta(s);
     const zetaVal = zeta(s);
-    const pts: Array<{ re: number; im: number }> = [{ re: 0, im: 0 }];
+    const maxN = 4000;
+    const chain: Array<{ re: number; im: number }> = [{ re: 0, im: 0 }];
     let re = 0;
     let im = 0;
-    for (let n = 1; n <= 60; n++) {
+    let nextOddSample = 141;
+    for (let n = 1; n <= maxN; n++) {
       const sign = n % 2 === 1 ? 1 : -1;
       const mag = sign * Math.pow(n, -params.sigma);
       const ang = -params.t * Math.log(n);
       re += mag * Math.cos(ang);
       im += mag * Math.sin(ang);
-      pts.push({ re, im });
+      if (n <= 140 || n === nextOddSample || n === nextOddSample + 1 || n >= maxN - 1) {
+        chain.push({ re, im });
+        if (n === nextOddSample + 1) {
+          let candidate = Math.max(n + 2, Math.round(n * 1.045));
+          if (candidate % 2 === 0) candidate += 1;
+          nextOddSample = candidate;
+        }
+      }
     }
-    const scale = 220;
-    const cx = 1430;
-    const cy = 540;
-    const pathD = pts
-      .map((pt, i) => `${i === 0 ? 'M' : 'L'} ${(cx + pt.re * scale).toFixed(1)} ${(cy - pt.im * scale).toFixed(1)}`)
+
+    // Auto-frame inside center eta-w-panel (x: 630..1240, y: 170..910)
+    let minRe = 0;
+    let maxRe = 1;
+    let minIm = 0;
+    let maxIm = 0;
+    for (const p of chain) {
+      if (p.re < minRe) minRe = p.re;
+      if (p.re > maxRe) maxRe = p.re;
+      if (p.im < minIm) minIm = p.im;
+      if (p.im > maxIm) maxIm = p.im;
+    }
+    const spanRe = Math.max(1.2, maxRe - minRe);
+    const spanIm = Math.max(0.9, maxIm - minIm);
+    const scale = Math.min(430 / spanRe, 450 / spanIm, 230);
+    const midRe = (minRe + maxRe) / 2;
+    const midIm = (minIm + maxIm) / 2;
+    const cx = 935 - midRe * scale;
+    const cy = 530 + midIm * scale;
+
+    const screenPts = chain.map((p) => ({
+      x: cx + p.re * scale,
+      y: cy - p.im * scale,
+    }));
+    const pathD = screenPts
+      .slice(4)
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
       .join(' ');
-    return { etaVal, zetaVal, pathD };
+    const links = screenPts.slice(0, 4).map((from, idx) => {
+      const to = screenPts[idx + 1];
+      return { n: idx + 1, x1: from.x, y1: from.y, x2: to.x, y2: to.y };
+    });
+
+    // Optical Magnifier Loupe centered on exact eta(s) inside right panel (cx=1570, cy=510)
+    const tail = chain.slice(4);
+    let maxTailDist = 0.1;
+    for (const p of tail) {
+      const d = Math.hypot(p.re - etaVal.re, p.im - etaVal.im);
+      if (d > maxTailDist) maxTailDist = d;
+    }
+    const zoomScale = 185 / maxTailDist;
+    const zoomFactor = Math.max(1.2, zoomScale / scale);
+    const zcx = 1570;
+    const zcy = 510;
+    const zoomPts = tail.map((p) => ({
+      x: zcx + (p.re - etaVal.re) * zoomScale,
+      y: zcy - (p.im - etaVal.im) * zoomScale,
+    }));
+    const zoomPathD = zoomPts
+      .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+      .join(' ');
+
+    const isNearZero = Math.hypot(etaVal.re, etaVal.im) < 0.02;
+
+    return {
+      etaVal,
+      zetaVal,
+      originX: cx,
+      originY: cy,
+      limitX: cx + etaVal.re * scale,
+      limitY: cy - etaVal.im * scale,
+      pathD,
+      links,
+      zoomPathD,
+      zoomPts: zoomPts.slice(0, 24),
+      zoomFactor,
+      isNearZero,
+    };
   }, [params.sigma, params.t]);
 
   const topology = (
@@ -268,18 +338,54 @@ export function SeriesBlockEngine({
 
       {levelNumber === 20 && (
         <>
+          <defs>
+            <clipPath id="l20-zoom-clip">
+              <circle cx="1570" cy="510" r="205" />
+            </clipPath>
+          </defs>
           <g data-id="strip-map">
-            <rect x="110" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <rect x="330" y="190" width="165" height="700" fill="#2D6A4F" fillOpacity="0.14" stroke="#2D6A4F" strokeWidth="2" />
-            <circle cx={330 + params.sigma * 165} cy={540 - params.t * 11} r="13" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="3" />
+            <rect x="70" y="170" width="490" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="95" y1="540" x2="535" y2="540" stroke="#D8D2C5" strokeWidth="2" />
+            <line x1="210" y1="200" x2="210" y2="880" stroke="#D8D2C5" strokeWidth="2" />
+            <rect x="210" y="190" width="140" height="700" fill="#2D6A4F" fillOpacity="0.14" stroke="#2D6A4F" strokeWidth="2" />
+            <line x1="280" y1="190" x2="280" y2="890" stroke="#B07D2B" strokeWidth="2" strokeDasharray="6 4" />
+            <line x1="350" y1="190" x2="350" y2="890" stroke="#C0392B" strokeWidth="3.5" strokeDasharray="8 5" />
+            <circle cx={210 + params.sigma * 140} cy={540 - params.t * 11} r="12" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="3" />
           </g>
           <g data-id="pole-s1">
-            <circle cx="495" cy="540" r="14" fill="#C0392B" fillOpacity="0.25" stroke="#C0392B" strokeWidth="4" />
+            <circle cx="350" cy="540" r="14" fill="#C0392B" fillOpacity="0.22" stroke="#C0392B" strokeWidth="4" />
           </g>
           <g data-id="eta-w-panel">
-            <rect x="1050" y="170" width="760" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="1090" y1="540" x2="1770" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="1430" y1="210" x2="1430" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+            <rect x="630" y="170" width="610" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="655" y1={l20Math.originY} x2="1215" y2={l20Math.originY} stroke="#D8D2C5" strokeWidth="2" />
+            <line x1={l20Math.originX} y1="200" x2={l20Math.originX} y2="880" stroke="#D8D2C5" strokeWidth="2" />
+            <circle cx={l20Math.originX} cy={l20Math.originY} r="5" fill="#5E5A52" />
+          </g>
+          {l20Math.links.map((lk) => (
+            <g key={`l20-lk-${lk.n}`} data-id={`eta-link-${lk.n}`}>
+              <line
+                x1={lk.x1}
+                y1={lk.y1}
+                x2={lk.x2}
+                y2={lk.y2}
+                stroke={lk.n % 2 === 1 ? '#2D6A4F' : '#B07D2B'}
+                strokeWidth={lk.n === 1 ? 5 : 4.2}
+                markerEnd={lk.n % 2 === 1 ? 'url(#arrow-green)' : 'url(#arrow-brass)'}
+              />
+              <circle cx={lk.x2} cy={lk.y2} r="4.5" fill="#FCFBF7" stroke={lk.n % 2 === 1 ? '#2D6A4F' : '#B07D2B'} strokeWidth="2.5" />
+            </g>
+          ))}
+          <g data-id="eta-target">
+            <circle cx={l20Math.limitX} cy={l20Math.limitY} r="13" fill="#B07D2B" fillOpacity="0.22" stroke="#B07D2B" strokeWidth="3" />
+            <circle cx={l20Math.limitX} cy={l20Math.limitY} r="5" fill="#B07D2B" />
+          </g>
+          <g data-id="eta-zoom-loupe">
+            <rect x="1290" y="170" width="560" height="740" rx="6" fill="#FCFBF7" stroke="#2D6A4F" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="205" fill="#F7F4EC" stroke="#2D6A4F" strokeWidth="3.5" />
+            <line x1="1365" y1="510" x2="1775" y2="510" stroke="#D8D2C5" strokeWidth="1.5" strokeDasharray="6 6" />
+            <line x1="1570" y1="305" x2="1570" y2="715" stroke="#D8D2C5" strokeWidth="1.5" strokeDasharray="6 6" />
+            <circle cx="1570" cy="510" r="11" fill="#B07D2B" fillOpacity="0.24" stroke="#B07D2B" strokeWidth="2.5" />
+            <circle cx="1570" cy="510" r="4.5" fill="#B07D2B" />
           </g>
         </>
       )}
@@ -302,10 +408,16 @@ export function SeriesBlockEngine({
       {levelNumber === 20 && (
         <>
           <g data-id="eta-bridge">
-            <path id="eta-bridge" d="M 870 540 L 1050 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
+            <path id="eta-bridge" d="M 560 540 L 630 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
           </g>
           <g data-id="eta-spiral">
-            <path id="eta-spiral" d={l20Math.pathD} fill="none" stroke="#2D6A4F" strokeWidth="3.5" />
+            <path id="eta-spiral" d={l20Math.pathD} fill="none" stroke="#2D6A4F" strokeWidth="2.6" />
+          </g>
+          <g data-id="eta-zoom-chain" clipPath="url(#l20-zoom-clip)">
+            <path id="eta-zoom-chain" d={l20Math.zoomPathD} fill="none" stroke="#2D6A4F" strokeWidth="2.2" />
+            {l20Math.zoomPts.map((pt, idx) => (
+              <circle key={idx} cx={pt.x} cy={pt.y} r="3" fill={idx % 2 === 0 ? '#2D6A4F' : '#B07D2B'} />
+            ))}
           </g>
         </>
       )}
@@ -365,13 +477,30 @@ export function SeriesBlockEngine({
       )}
       {levelNumber === 20 && (
         <>
-          <text data-owner="strip-map" x="145" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">CRITICAL STRIP 0 &lt; σ &lt; 1</text>
-          <text data-owner="strip-map" x="345" y="255" fill="#2D6A4F" fontSize="19" fontWeight="700">η(s) Converges</text>
-          <text data-owner="pole-s1" x="515" y="545" fill="#C0392B" fontSize="20" fontWeight="700">Pole s = 1</text>
-          <text data-owner="eta-bridge" x="880" y="512" fill="#B07D2B" fontSize="19" fontWeight="700">η / (1-2^(1-s))</text>
-          <text data-owner="eta-w-panel" x="1085" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">w-PLANE (η &amp; ζ)</text>
-          <text data-owner="eta-spiral" x="1085" y="822" fill="#2D6A4F" fontSize="20" fontWeight="700">η(s) = {l20Math.etaVal.re.toFixed(4)} + {l20Math.etaVal.im.toFixed(4)}i</text>
-          <text data-owner="eta-spiral" x="1085" y="860" fill="#1D4E89" fontSize="20" fontWeight="700">ζ(s) = {l20Math.zetaVal.re.toFixed(4)} + {l20Math.zetaVal.im.toFixed(4)}i</text>
+          <text data-owner="strip-map" x="95" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">CRITICAL STRIP 0 &lt; σ &lt; 1</text>
+          <text data-owner="strip-map" x="220" y="255" fill="#2D6A4F" fontSize="17" fontWeight="700">η(s) Converges</text>
+          <text data-owner="strip-map" x={228 + params.sigma * 140} y={525 - params.t * 11} fill="#1D4E89" fontSize="16" fontWeight="700">s = {params.sigma.toFixed(2)} + {params.t.toFixed(2)}i</text>
+          <text data-owner="pole-s1" x="370" y="546" fill="#C0392B" fontSize="18" fontWeight="700">Pole s = 1</text>
+          <text data-owner="eta-bridge" x="556" y="514" fill="#B07D2B" fontSize="15" fontWeight="700">η/(1-2^(1-s))</text>
+          <text data-owner="eta-w-panel" x="660" y="218" fill="#5E5A52" fontSize="20" fontWeight="700">w-PLANE (η ALTERNATING · N = 4000)</text>
+          {l20Math.links.map((lk) => (
+            <text
+              key={`l20-lbl-${lk.n}`}
+              data-owner={`eta-link-${lk.n}`}
+              x={(lk.x1 + lk.x2) / 2 + 6}
+              y={(lk.y1 + lk.y2) / 2 - 8}
+              fill={lk.n % 2 === 1 ? '#2D6A4F' : '#B07D2B'}
+              fontSize="15"
+              fontWeight="700"
+            >
+              {lk.n === 1 ? '+1' : lk.n % 2 === 1 ? `+${lk.n}^(-s)` : `-${lk.n}^(-s)`}
+            </text>
+          ))}
+          <text data-owner="eta-target" x="660" y="828" fill="#2D6A4F" fontSize="18" fontWeight="700">η(s) = {l20Math.etaVal.re.toFixed(4)} + {l20Math.etaVal.im.toFixed(4)}i{l20Math.isNearZero ? ' (ZERO!)' : ''}</text>
+          <text data-owner="eta-spiral" x="660" y="865" fill="#1D4E89" fontSize="18" fontWeight="700">ζ(s) = {l20Math.zetaVal.re.toFixed(4)} + {l20Math.zetaVal.im.toFixed(4)}i</text>
+          <text data-owner="eta-zoom-loupe" x="1320" y="218" fill="#2D6A4F" fontSize="20" fontWeight="700">{l20Math.zoomFactor.toFixed(1)}× MAGNIFIER · η(s) EYE</text>
+          <text data-owner="eta-zoom-loupe" x="1320" y="828" fill="#B07D2B" fontSize="18" fontWeight="700">Exact η(s) = {l20Math.etaVal.re.toFixed(4)} + {l20Math.etaVal.im.toFixed(4)}i</text>
+          <text data-owner="eta-zoom-chain" x="1320" y="865" fill="#2D6A4F" fontSize="17">Alternating tail n = 5..4000 locking onto η(s)</text>
         </>
       )}
     </>
