@@ -238,7 +238,8 @@ function runAction(
       if (!targetId || reduced) return;
       const el = getTargetElement(svg, targetId);
       if (!el) return;
-      const line = el.querySelector<SVGLineElement>('line');
+      const lines = el.querySelectorAll<SVGLineElement>('line');
+      const line = lines.length === 1 ? lines[0] : null;
       const circle = el.querySelector<SVGCircleElement>('circle');
       const dur = delay > 0 ? 0.6 : 0.95;
       if (line) {
@@ -281,8 +282,11 @@ function runAction(
         }
         return;
       }
-      if (circle) {
+      if (circle && lines.length === 0) {
         const origR = Number(circle.getAttribute('r') ?? '10');
+        cleanups.push(() => {
+          circle.setAttribute('r', String(origR));
+        });
         gsap.fromTo(
           circle,
           { attr: { r: origR * fromScale } },
@@ -291,6 +295,9 @@ function runAction(
         return;
       }
       const origin = el.getAttribute('data-origin') ?? '960 540';
+      cleanups.push(() => {
+        gsap.set(el, { scale: 1, svgOrigin: origin });
+      });
       gsap.fromTo(
         el,
         { scale: fromScale, svgOrigin: origin },

@@ -440,6 +440,10 @@ export function StoryRibbon({
                       <span>cell x₀ = {params.k.toFixed(2)}</span>
                       <input type="range" min={-1} max={1} step={0.05} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
                     </label>
+                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
+                      <span>shear ghost s = {params.p.toFixed(2)}</span>
+                      <input type="range" min={0} max={0.8} step={0.05} value={params.p} onChange={(e) => onChangeParams({ ...params, p: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
+                    </label>
                   </>
                 )}
 

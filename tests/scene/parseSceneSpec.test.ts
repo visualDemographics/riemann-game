@@ -51,6 +51,16 @@ describe('parseSceneSpec & Scene Runtime', () => {
       for (const nar of spec.narrations) {
         assertBalancedBoldOutsideMath(nar.narrative);
         if (nar.segue) assertBalancedBoldOutsideMath(nar.segue);
+        // Storytelling depth floor: every beat must have >= 2 paragraphs ('//') and >= 42 words
+        const paragraphs = nar.narrative
+          .split('//')
+          .map((p) => p.trim())
+          .filter(Boolean);
+        expect(paragraphs.length, `${f} Step ${nar.step} needs >= 2 paragraphs`).toBeGreaterThanOrEqual(2);
+        const wordCount = nar.narrative.trim().split(/\s+/).length;
+        expect(wordCount, `${f} Step ${nar.step} is too brief (${wordCount} words)`).toBeGreaterThanOrEqual(42);
+        // No backticks in prose (MathProse renders them literally)
+        expect(nar.narrative, `${f} Step ${nar.step} contains backticks`).not.toContain('`');
         if (nar.formula?.label) {
           // Formula card eyebrow labels render as uppercase plain text, never raw LaTeX
           expect(nar.formula.label).not.toMatch(/[$\\]/);

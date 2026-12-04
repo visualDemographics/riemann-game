@@ -1,14 +1,49 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
 import { c, mul } from '../../math/complex.ts';
 import { zeta } from '../../math/zeta.ts';
 import { ObservatoryStage } from '../ObservatoryStage.tsx';
 import type { EngineStageProps } from '../types.ts';
 
+type SaddlePreset = '3d' | 'top' | 'side';
+
+const SADDLE_PRESETS: Record<SaddlePreset, { yaw: number; pitch: number; label: string }> = {
+  '3d': { yaw: 26, pitch: 32, label: '3D' },
+  top: { yaw: 0, pitch: 88, label: 'Top' },
+  side: { yaw: 34, pitch: 14, label: 'Side' },
+};
+
+function project3D(
+  x: number,
+  y: number,
+  z: number,
+  yawDeg: number,
+  pitchDeg: number,
+  cx: number,
+  cy: number,
+  scaleXY: number,
+  scaleZ: number,
+) {
+  const yaw = (yawDeg * Math.PI) / 180;
+  const pitch = (pitchDeg * Math.PI) / 180;
+  const cyaw = Math.cos(yaw);
+  const syaw = Math.sin(yaw);
+  const cpitch = Math.cos(pitch);
+  const spitch = Math.sin(pitch);
+  const xr = x * cyaw - y * syaw;
+  const yr = x * syaw + y * cyaw;
+  return {
+    x: cx + xr * scaleXY,
+    y: cy - yr * spitch * scaleXY - z * cpitch * scaleZ,
+    depth: -yr * cpitch + z * spitch,
+  };
+}
+
 const HUD_TEXT: Record<number, { header: string; badge: string; footer: string }> = {
   21: {
     header: 'LEVEL 21 // GRIDS INTO FABRICS (w = z²)',
     badge: 'WORLD 3 · ENGINE E3 · CONFORMAL MAP',
-    footer: 'Interactive Mode: Scrub warp r (0 → 1) and cell x₀ to weave the square grid into a conformal fabric.',
+    footer: 'Interactive Mode: Scrub warp r (0 → 1), cell x₀, and shear ghost s to compare conformal vs. sheared warps.',
   },
   22: {
     header: 'LEVEL 22 // 360° SLOPES & CAUCHY–RIEMANN',
@@ -72,18 +107,155 @@ export function ConformalGridEngine({
 }: EngineStageProps) {
   const hud = HUD_TEXT[levelNumber] ?? HUD_TEXT[21];
 
-  // L21: Conformal morph w = (1-r)*z + r*z^2
+  // Shared 3D Saddle Orbit Camera (L21 & L22): drag-to-orbit + one-shot intro glide + 3 presets
+  const [saddleCam, setSaddleCam] = useState<{ yaw: number; pitch: number }>({
+    yaw: SADDLE_PRESETS['3d'].yaw,
+    pitch: SADDLE_PRESETS['3d'].pitch,
+  });
+  const [activePreset, setActivePreset] = useState<SaddlePreset | 'custom'>('3d');
+  const saddleCamRef = useRef(saddleCam);
+  saddleCamRef.current = saddleCam;
+  const dragRef = useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(null);
+  const camRafRef = useRef<number | null>(null);
+
+  const stopCamTween = useCallback(() => {
+    if (camRafRef.current !== null) {
+      cancelAnimationFrame(camRafRef.current);
+      camRafRef.current = null;
+    }
+  }, []);
+
+  const tweenSaddleCam = useCallback(
+    (
+      from: { yaw: number; pitch: number },
+      to: { yaw: number; pitch: number },
+      preset: SaddlePreset | 'custom',
+      durationMs = 680,
+    ) => {
+      stopCamTween();
+      setActivePreset(preset);
+      const reduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || durationMs <= 0) {
+        setSaddleCam(to);
+        return;
+      }
+      const start = performance.now();
+      const tick = (now: number) => {
+        const raw = Math.min(1, (now - start) / durationMs);
+        const ease = 1 - (1 - raw) ** 3;
+        setSaddleCam({
+          yaw: from.yaw + (to.yaw - from.yaw) * ease,
+          pitch: from.pitch + (to.pitch - from.pitch) * ease,
+        });
+        if (raw < 1) {
+          camRafRef.current = requestAnimationFrame(tick);
+        } else {
+          camRafRef.current = null;
+        }
+      };
+      camRafRef.current = requestAnimationFrame(tick);
+    },
+    [stopCamTween],
+  );
+
+  // One-shot gentle intro glide (Top-Down -> 3D) when entering L21 Step 3 or L22 Step 1
+  useEffect(() => {
+    if ((levelNumber === 21 && stepIndex === 2) || (levelNumber === 22 && stepIndex === 0)) {
+      tweenSaddleCam({ yaw: 0, pitch: 82 }, SADDLE_PRESETS['3d'], '3d', 1050);
+    }
+    return () => {
+      stopCamTween();
+    };
+  }, [levelNumber, stepIndex, tweenSaddleCam, stopCamTween]);
+
+  const handleSaddlePointerDown = useCallback(
+    (e: ReactPointerEvent<SVGGElement>) => {
+      stopCamTween();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        yaw: saddleCamRef.current.yaw,
+        pitch: saddleCamRef.current.pitch,
+      };
+    },
+    [stopCamTween],
+  );
+
+  const handleSaddlePointerMove = useCallback((e: ReactPointerEvent<SVGGElement>) => {
+    if (!dragRef.current) return;
+    const dx = e.clientX - dragRef.current.x;
+    const dy = e.clientY - dragRef.current.y;
+    const nextYaw = dragRef.current.yaw + dx * 0.45;
+    const nextPitch = Math.max(8, Math.min(88, dragRef.current.pitch + dy * 0.38));
+    setActivePreset('custom');
+    setSaddleCam({ yaw: nextYaw, pitch: nextPitch });
+  }, []);
+
+  const handleSaddlePointerUp = useCallback(() => {
+    dragRef.current = null;
+  }, []);
+
+  const renderPresetPills = (rightX: number, topY: number, ownerId: string) => {
+    const order: SaddlePreset[] = ['3d', 'top', 'side'];
+    const pillW = 46;
+    const gap = 6;
+    const totalW = order.length * pillW + (order.length - 1) * gap;
+    const startX = rightX - totalW;
+    return (
+      <g data-owner={ownerId}>
+        {order.map((key, idx) => {
+          const px = startX + idx * (pillW + gap);
+          const isAct = activePreset === key;
+          return (
+            <g
+              key={`pill-${ownerId}-${key}`}
+              style={{ cursor: 'pointer' }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => tweenSaddleCam(saddleCamRef.current, SADDLE_PRESETS[key], key, 620)}
+            >
+              <rect
+                x={px}
+                y={topY}
+                width={pillW}
+                height={24}
+                rx={4}
+                fill={isAct ? '#1D4E89' : '#EFECE3'}
+                stroke={isAct ? '#1D4E89' : '#C8C1B2'}
+                strokeWidth="1.2"
+              />
+              <text
+                x={px + pillW / 2}
+                y={topY + 16}
+                textAnchor="middle"
+                fill={isAct ? '#FCFBF7' : '#5E5A52'}
+                fontSize="12"
+                fontWeight="700"
+              >
+                {SADDLE_PRESETS[key].label}
+              </text>
+            </g>
+          );
+        })}
+      </g>
+    );
+  };
+
+  // L21: Conformal morph w = (1-r)*z + r*z^2 + landmarks + tangent 90° corner + non-conformal shear ghost
   const l21Math = useMemo(() => {
     const warp = Math.max(0, Math.min(1, params.r));
     const cellX = Math.max(-1.0, Math.min(1.0, params.k));
+    const shearContrast = Math.max(0, Math.min(0.85, params.p));
     const cellY = 0.25;
     const cellS = 0.4;
-    const zcx = 430;
+    const zcx = 310;
     const zcy = 540;
-    const zScale = 165;
-    const wcx = 1390;
+    const zScale = 148;
+    const wcx = 930;
     const wcy = 540;
-    const wScale = 110;
+    const wScale = 86;
 
     const morph = (x: number, y: number) => {
       const z = c(x, y);
@@ -126,28 +298,155 @@ export function ConformalGridEngine({
       h: cellS * zScale,
     };
 
-    const wCellPts: Array<{ x: number; y: number }> = [];
-    const seg = 16;
-    for (let i = 0; i <= seg; i++) {
-      const w = morph(cellX + (i / seg) * cellS, cellY);
-      wCellPts.push({ x: wcx + w.re * wScale, y: wcy - w.im * wScale });
-    }
-    for (let i = 0; i <= seg; i++) {
-      const w = morph(cellX + cellS, cellY + (i / seg) * cellS);
-      wCellPts.push({ x: wcx + w.re * wScale, y: wcy - w.im * wScale });
-    }
-    for (let i = 0; i <= seg; i++) {
-      const w = morph(cellX + cellS - (i / seg) * cellS, cellY + cellS);
-      wCellPts.push({ x: wcx + w.re * wScale, y: wcy - w.im * wScale });
-    }
-    for (let i = 0; i <= seg; i++) {
-      const w = morph(cellX, cellY + cellS - (i / seg) * cellS);
-      wCellPts.push({ x: wcx + w.re * wScale, y: wcy - w.im * wScale });
-    }
+    const traceCellLoop = (shearAmt: number) => {
+      const pts: Array<{ x: number; y: number }> = [];
+      const seg = 16;
+      const mapPt = (lx: number, ly: number) => {
+        const sx = lx + shearAmt * (ly - cellY);
+        const w = morph(sx, ly);
+        return { x: wcx + w.re * wScale, y: wcy - w.im * wScale };
+      };
+      for (let i = 0; i <= seg; i++) pts.push(mapPt(cellX + (i / seg) * cellS, cellY));
+      for (let i = 0; i <= seg; i++) pts.push(mapPt(cellX + cellS, cellY + (i / seg) * cellS));
+      for (let i = 0; i <= seg; i++) pts.push(mapPt(cellX + cellS - (i / seg) * cellS, cellY + cellS));
+      for (let i = 0; i <= seg; i++) pts.push(mapPt(cellX, cellY + cellS - (i / seg) * cellS));
+      return pointsToPath(pts, true);
+    };
+
+    const wCellPath = traceCellLoop(0);
+    const shearCellPath = traceCellLoop(shearContrast);
+
+    // Explicit 90° tangent corner frame at w(cellX, cellY)
+    const zCorner = c(cellX, cellY);
+    const wCorner = morph(cellX, cellY);
+    const fPrime = c(1 - warp + 2 * warp * zCorner.re, 2 * warp * zCorner.im);
+    const vh = fPrime;
+    const vv = mul(fPrime, c(0, 1));
+    const vhLen = Math.hypot(vh.re, vh.im) || 1;
+    const vvLen = Math.hypot(vv.re, vv.im) || 1;
+    const uh = { x: vh.re / vhLen, y: -vh.im / vhLen };
+    const uv = { x: vv.re / vvLen, y: -vv.im / vvLen };
+    const cornerPx = { x: wcx + wCorner.re * wScale, y: wcy - wCorner.im * wScale };
+    const rayLen = 46;
+    const boxSz = 16;
+    const cornerBoxD = `M ${(cornerPx.x + uh.x * boxSz).toFixed(1)} ${(cornerPx.y + uh.y * boxSz).toFixed(1)} L ${(cornerPx.x + (uh.x + uv.x) * boxSz).toFixed(1)} ${(cornerPx.y + (uh.y + uv.y) * boxSz).toFixed(1)} L ${(cornerPx.x + uv.x * boxSz).toFixed(1)} ${(cornerPx.y + uv.y * boxSz).toFixed(1)}`;
+    const conformalDeg =
+      (Math.acos(Math.max(-1, Math.min(1, (vh.re * vv.re + vh.im * vv.im) / (vhLen * vvLen)))) * 180) / Math.PI;
+    const shearedDeg = 90 - (Math.atan(shearContrast) * 180) / Math.PI;
+
+    // Matching landmarks: +1 -> +1, +i -> (1-r)i - r, z0 -> w(z0)
+    const wOne = morph(1, 0);
+    const wI = morph(0, 1);
+    const landmarks = {
+      zOne: { x: zcx + 1 * zScale, y: zcy },
+      wOne: { x: wcx + wOne.re * wScale, y: wcy - wOne.im * wScale },
+      zI: { x: zcx, y: zcy - 1 * zScale },
+      wI: { x: wcx + wI.re * wScale, y: wcy - wI.im * wScale },
+      zCorner: { x: zcx + cellX * zScale, y: zcy - cellY * zScale },
+      wCorner: cornerPx,
+    };
+
+    // 3D Isometric Saddle Surfaces for u(x,y) = Re(w) and v(x,y) = Im(w)
+    const buildSaddle = (
+      cx: number,
+      cy: number,
+      evalH: (x: number, y: number) => number,
+      isU: boolean,
+    ) => {
+      const proj = (x: number, y: number, z: number) =>
+        project3D(x, y, z, saddleCam.yaw, saddleCam.pitch, cx, cy, 108, 56);
+      const N = 8;
+      const quads: Array<{ d: string; avgZ: number; depth: number }> = [];
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          const x0 = -1 + (i / N) * 2;
+          const x1 = -1 + ((i + 1) / N) * 2;
+          const y0 = -1 + (j / N) * 2;
+          const y1 = -1 + ((j + 1) / N) * 2;
+          const z00 = evalH(x0, y0);
+          const z10 = evalH(x1, y0);
+          const z11 = evalH(x1, y1);
+          const z01 = evalH(x0, y1);
+          const p00 = proj(x0, y0, z00);
+          const p10 = proj(x1, y0, z10);
+          const p11 = proj(x1, y1, z11);
+          const p01 = proj(x0, y1, z01);
+          quads.push({
+            d: `M ${p00.x.toFixed(1)} ${p00.y.toFixed(1)} L ${p10.x.toFixed(1)} ${p10.y.toFixed(1)} L ${p11.x.toFixed(1)} ${p11.y.toFixed(1)} L ${p01.x.toFixed(1)} ${p01.y.toFixed(1)} Z`,
+            avgZ: (z00 + z10 + z11 + z01) / 4,
+            depth: (p00.depth + p10.depth + p11.depth + p01.depth) / 4,
+          });
+        }
+      }
+      quads.sort((a, b) => a.depth - b.depth);
+      // Floor shadow boundary + projected level-set contour curves at z = -1.22
+      const floorZ = -1.22;
+      const f00 = proj(-1, -1, floorZ);
+      const f10 = proj(1, -1, floorZ);
+      const f11 = proj(1, 1, floorZ);
+      const f01 = proj(-1, 1, floorZ);
+      const floorPath = `M ${f00.x.toFixed(1)} ${f00.y.toFixed(1)} L ${f10.x.toFixed(1)} ${f10.y.toFixed(1)} L ${f11.x.toFixed(1)} ${f11.y.toFixed(1)} L ${f01.x.toFixed(1)} ${f01.y.toFixed(1)} Z`;
+
+      const floorContours: string[] = [];
+      if (isU) {
+        // Hyperbolas x^2 - y^2 = c projected on floor
+        for (const cv of [-0.45, 0, 0.45]) {
+          for (const sgn of [-1, 1]) {
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= 20; k++) {
+              const t = -1 + (k / 20) * 2;
+              if (cv >= 0) {
+                const x = sgn * Math.sqrt(cv + t * t);
+                if (Math.abs(x) <= 1.02) pts.push(proj(x, t, floorZ));
+              } else {
+                const y = sgn * Math.sqrt(-cv + t * t);
+                if (Math.abs(y) <= 1.02) pts.push(proj(t, y, floorZ));
+              }
+            }
+            if (pts.length > 1) floorContours.push(pointsToPath(pts));
+          }
+        }
+      } else {
+        // Hyperbolas x*y = c projected on floor
+        for (const cv of [-0.35, 0.35]) {
+          for (const sgn of [-1, 1]) {
+            const pts: Array<{ x: number; y: number }> = [];
+            for (let k = 0; k <= 20; k++) {
+              const x = sgn * (0.35 + (k / 20) * 0.65);
+              const y = cv / x;
+              if (Math.abs(y) <= 1.02) pts.push(proj(x, y, floorZ));
+            }
+            if (pts.length > 1) floorContours.push(pointsToPath(pts));
+          }
+        }
+      }
+
+      const pinH = evalH(cellX, cellY);
+      const pinTop = proj(cellX, cellY, pinH);
+      const pinFloor = proj(cellX, cellY, floorZ);
+      const highPt = isU ? proj(0.95, 0, evalH(0.95, 0)) : proj(-0.88, -0.88, evalH(-0.88, -0.88));
+      const lowPt = isU ? proj(0, 0.95, evalH(0, 0.95)) : proj(-0.85, 0.85, evalH(-0.85, 0.85));
+
+      return { quads, floorPath, floorContours, pinTop, pinFloor, highPt, lowPt };
+    };
+
+    const saddleU = buildSaddle(
+      1568,
+      362,
+      (x, y) => (1 - warp) * x * 0.85 + warp * (x * x - y * y),
+      true,
+    );
+    const saddleV = buildSaddle(
+      1568,
+      740,
+      (x, y) => (1 - warp) * y * 0.85 + warp * (1.15 * x * y),
+      false,
+    );
 
     return {
       warp,
       cellX,
+      shearContrast,
       zGridLines: gridVals,
       zcx,
       zcy,
@@ -157,9 +456,19 @@ export function ConformalGridEngine({
       hPaths,
       vPaths,
       zCellRect,
-      wCellPath: pointsToPath(wCellPts, true),
+      wCellPath,
+      shearCellPath,
+      cornerPx,
+      uhEnd: { x: cornerPx.x + uh.x * rayLen, y: cornerPx.y + uh.y * rayLen },
+      uvEnd: { x: cornerPx.x + uv.x * rayLen, y: cornerPx.y + uv.y * rayLen },
+      cornerBoxD,
+      conformalDeg,
+      shearedDeg,
+      landmarks,
+      saddleU,
+      saddleV,
     };
-  }, [params.r, params.k]);
+  }, [params.r, params.k, params.p, saddleCam]);
 
   // L22: 360° Slopes & Cauchy-Riemann
   const l22Math = useMemo(() => {
@@ -173,27 +482,41 @@ export function ConformalGridEngine({
     // u_x = x, u_y = -p*y, v_x = y, v_y = x.
     // Along direction e^{i*phi} = (cos phi, sin phi):
     // D_phi f / e^{i*phi} = ((u_x cos + u_y sin) + i(v_x cos + v_y sin)) * e^{-i*phi}
-    const slopeAt = (phi: number) => {
+    const slopeFor = (phi: number, pVal: number) => {
       const cp = Math.cos(phi);
       const sp = Math.sin(phi);
-      const dfRe = x0 * cp - shear * y0 * sp;
+      const dfRe = x0 * cp - pVal * y0 * sp;
       const dfIm = y0 * cp + x0 * sp;
       return {
         re: dfRe * cp + dfIm * sp,
         im: dfIm * cp - dfRe * sp,
       };
     };
+    const slopeAt = (phi: number) => slopeFor(phi, shear);
 
     const locusPts: Array<{ x: number; y: number }> = [];
-    const wcx = 1390;
+    const ghostPts: Array<{ x: number; y: number }> = [];
+    const lcx = 330;
+    const lcy = 535;
+    const wcx = 1495;
     const wcy = 540;
-    const wScale = 190;
+    const wScale = 180;
     for (let i = 0; i <= 72; i++) {
       const phi = (i / 72) * Math.PI * 2;
       const d = slopeAt(phi);
       locusPts.push({ x: wcx + d.re * wScale, y: wcy - d.im * wScale });
+      const dg = slopeFor(phi, 1.6);
+      ghostPts.push({ x: wcx + dg.re * wScale, y: wcy - dg.im * wScale });
     }
     const curSlope = slopeAt(theta);
+    const eastSlope = slopeAt(0);
+    const northSlope = slopeAt(Math.PI / 2);
+    const eastPt = { x: wcx + eastSlope.re * wScale, y: wcy - eastSlope.im * wScale };
+    const northPt = { x: wcx + northSlope.re * wScale, y: wcy - northSlope.im * wScale };
+    const ghostEast = slopeFor(0, 1.6);
+    const ghostNorth = slopeFor(Math.PI / 2, 1.6);
+    const ghostEastPt = { x: wcx + ghostEast.re * wScale, y: wcy - ghostEast.im * wScale };
+    const ghostNorthPt = { x: wcx + ghostNorth.re * wScale, y: wcy - ghostNorth.im * wScale };
     const isAnalytic = Math.abs(shear - 1.0) < 0.015;
 
     // Gradient vectors: grad(u) = (x0, -p*y0), grad(v) = (y0, x0)
@@ -205,16 +528,16 @@ export function ConformalGridEngine({
     const gradAngleDeg =
       (Math.acos(Math.max(-1, Math.min(1, gradDot / (guLen * gvLen)))) * 180) / Math.PI;
     const gradRatio = guLen / gvLen;
-    const gScale = 120;
-    const guEnd = { x: 430 + gu.x * gScale, y: 540 - gu.y * gScale };
-    const gvEnd = { x: 430 + gv.x * gScale, y: 540 - gv.y * gScale };
-    const rGradArc = 42;
+    const gScale = 104;
+    const guEnd = { x: lcx + gu.x * gScale, y: lcy - gu.y * gScale };
+    const gvEnd = { x: lcx + gv.x * gScale, y: lcy - gv.y * gScale };
+    const rGradArc = 38;
     const guUnit = { x: gu.x / guLen, y: -gu.y / guLen };
     const gvUnit = { x: gv.x / gvLen, y: -gv.y / gvLen };
-    const gradArcD = `M ${(430 + guUnit.x * rGradArc).toFixed(1)} ${(540 + guUnit.y * rGradArc).toFixed(1)} A ${rGradArc} ${rGradArc} 0 0 0 ${(430 + gvUnit.x * rGradArc).toFixed(1)} ${(540 + gvUnit.y * rGradArc).toFixed(1)}`;
+    const gradArcD = `M ${(lcx + guUnit.x * rGradArc).toFixed(1)} ${(lcy + guUnit.y * rGradArc).toFixed(1)} A ${rGradArc} ${rGradArc} 0 0 0 ${(lcx + gvUnit.x * rGradArc).toFixed(1)} ${(lcy + gvUnit.y * rGradArc).toFixed(1)}`;
 
     // Exact local contour lines of u(x,y) = 0.5*(x^2 - p*y^2) and v(x,y) = x*y around z0 = (x0, y0)
-    const cScale = 230; // px per unit around z0 at (430, 540)
+    const cScale = 200; // px per unit around z0 at (lcx, lcy)
     const u0 = 0.5 * (x0 * x0 - shear * y0 * y0);
     const v0 = x0 * y0;
     const uContours: string[] = [];
@@ -229,7 +552,7 @@ export function ConformalGridEngine({
         const rad = 2 * targetU + shear * y * y;
         if (rad <= 0.01) continue;
         const x = Math.sqrt(rad);
-        pts.push({ x: 430 + (x - x0) * cScale, y: 540 - (y - y0) * cScale });
+        pts.push({ x: lcx + (x - x0) * cScale, y: lcy - (y - y0) * cScale });
       }
       if (pts.length > 1) uContours.push(pointsToPath(pts));
     }
@@ -240,18 +563,97 @@ export function ConformalGridEngine({
       for (let i = 0; i <= 36; i++) {
         const x = Math.max(0.12, x0 - 1.0 + (i / 36) * 2.2);
         const y = targetV / x;
-        pts.push({ x: 430 + (x - x0) * cScale, y: 540 - (y - y0) * cScale });
+        pts.push({ x: lcx + (x - x0) * cScale, y: lcy - (y - y0) * cScale });
       }
       if (pts.length > 1) vContours.push(pointsToPath(pts));
     }
+
+    // Live 3D Isometric Saddles for u(x,y) = 0.5*(x^2 - p*y^2) and v(x,y) = x*y
+    const buildL22Saddle = (
+      cx: number,
+      cy: number,
+      evalH: (x: number, y: number) => number,
+      isU: boolean,
+    ) => {
+      // Interactive 3D projection driven by saddleCam (yaw, pitch)
+      const proj = (x: number, y: number, z: number) =>
+        project3D(x, y, z, saddleCam.yaw, saddleCam.pitch, cx, cy, 94, 64);
+      const N = 8;
+      const quads: Array<{ d: string; avgZ: number; depth: number }> = [];
+      for (let i = 0; i < N; i++) {
+        for (let j = 0; j < N; j++) {
+          const ax0 = -1 + (i / N) * 2;
+          const ax1 = -1 + ((i + 1) / N) * 2;
+          const ay0 = -1 + (j / N) * 2;
+          const ay1 = -1 + ((j + 1) / N) * 2;
+          const z00 = evalH(ax0, ay0);
+          const z10 = evalH(ax1, ay0);
+          const z11 = evalH(ax1, ay1);
+          const z01 = evalH(ax0, ay1);
+          const p00 = proj(ax0, ay0, z00);
+          const p10 = proj(ax1, ay0, z10);
+          const p11 = proj(ax1, ay1, z11);
+          const p01 = proj(ax0, ay1, z01);
+          quads.push({
+            d: `M ${p00.x.toFixed(1)} ${p00.y.toFixed(1)} L ${p10.x.toFixed(1)} ${p10.y.toFixed(1)} L ${p11.x.toFixed(1)} ${p11.y.toFixed(1)} L ${p01.x.toFixed(1)} ${p01.y.toFixed(1)} Z`,
+            avgZ: (z00 + z10 + z11 + z01) / 4,
+            depth: (p00.depth + p10.depth + p11.depth + p01.depth) / 4,
+          });
+        }
+      }
+      quads.sort((a, b) => a.depth - b.depth);
+      const floorZ = -0.95;
+      const f00 = proj(-1, -1, floorZ);
+      const f10 = proj(1, -1, floorZ);
+      const f11 = proj(1, 1, floorZ);
+      const f01 = proj(-1, 1, floorZ);
+      const floorPath = `M ${f00.x.toFixed(1)} ${f00.y.toFixed(1)} L ${f10.x.toFixed(1)} ${f10.y.toFixed(1)} L ${f11.x.toFixed(1)} ${f11.y.toFixed(1)} L ${f01.x.toFixed(1)} ${f01.y.toFixed(1)} Z`;
+
+      const pinX = 0.44;
+      const pinY = 0.40;
+      const pinH = evalH(pinX, pinY);
+      const pinTop = proj(pinX, pinY, pinH);
+      const pinFloor = proj(pinX, pinY, floorZ);
+      // 3D uphill gradient arrow climbing along the saddle surface from (pinX, pinY)
+      const gxRaw = isU ? pinX : pinY;
+      const gyRaw = isU ? -shear * pinY : pinX;
+      const gNorm = Math.hypot(gxRaw, gyRaw) || 1;
+      const gStep = 0.56;
+      const gxEnd = Math.max(-0.98, Math.min(0.98, pinX + (gxRaw / gNorm) * gStep));
+      const gyEnd = Math.max(-0.98, Math.min(0.98, pinY + (gyRaw / gNorm) * gStep));
+      const gradTopEnd = proj(gxEnd, gyEnd, evalH(gxEnd, gyEnd));
+      const gradFloorEnd = proj(gxEnd, gyEnd, floorZ);
+      const highPt = isU ? proj(-0.95, 0, evalH(-0.95, 0)) : proj(-0.88, -0.88, evalH(-0.88, -0.88));
+      const lowPt = isU ? proj(0, 0.95, evalH(0, 0.95)) : proj(-0.88, 0.88, evalH(-0.88, 0.88));
+      return { quads, floorPath, pinTop, pinFloor, gradTopEnd, gradFloorEnd, highPt, lowPt };
+    };
+
+    const saddleU = buildL22Saddle(
+      860,
+      362,
+      (x, y) => Math.max(-0.95, Math.min(0.95, 0.65 * (x * x - shear * y * y))),
+      true,
+    );
+    const saddleV = buildL22Saddle(860, 742, (x, y) => 0.78 * x * y, false);
+
+    const probeEnd = { x: lcx + 148 * Math.cos(theta), y: lcy - 148 * Math.sin(theta) };
 
     return {
       theta,
       shear,
       isAnalytic,
       curSlope,
-      probeEnd: { x: 430 + 165 * Math.cos(theta), y: 540 - 165 * Math.sin(theta) },
+      eastSlope,
+      northSlope,
+      eastPt,
+      northPt,
+      ghostEastPt,
+      ghostNorthPt,
+      lcx,
+      lcy,
+      probeEnd,
       locusPath: pointsToPath(locusPts, true),
+      ghostLocusPath: pointsToPath(ghostPts, true),
       derivEnd: { x: wcx + curSlope.re * wScale, y: wcy - curSlope.im * wScale },
       wcx,
       wcy,
@@ -262,8 +664,10 @@ export function ConformalGridEngine({
       gradRatio,
       uContours,
       vContours,
+      saddleU,
+      saddleV,
     };
-  }, [params.thetaDeg, params.p]);
+  }, [params.thetaDeg, params.p, saddleCam]);
 
   // L23: The Amplitwist (local scale & rotation of infinitesimal square)
   const l23Math = useMemo(() => {
@@ -738,8 +1142,13 @@ export function ConformalGridEngine({
     <>
       {levelNumber === 21 && (
         <>
+          <defs>
+            <clipPath id="l21-w-clip">
+              <rect x="636" y="232" width="588" height="572" rx="4" />
+            </clipPath>
+          </defs>
           <g data-id="z-grid-panel">
-            <rect x="110" y="170" width="640" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <rect x="60" y="170" width="500" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
             {l21Math.zGridLines.map((v) => (
               <g key={`l21-g-${v}`}>
                 <line
@@ -747,19 +1156,23 @@ export function ConformalGridEngine({
                   y1={l21Math.zcy - v * l21Math.zScale}
                   x2={l21Math.zcx + 1.2 * l21Math.zScale}
                   y2={l21Math.zcy - v * l21Math.zScale}
-                  stroke={v === 0 ? '#8C857B' : '#D8D2C5'}
-                  strokeWidth={v === 0 ? 2.2 : 1.5}
+                  stroke="#1D4E89"
+                  strokeOpacity={v === 0 ? 0.72 : 0.34}
+                  strokeWidth={v === 0 ? 2.6 : 1.7}
                 />
                 <line
                   x1={l21Math.zcx + v * l21Math.zScale}
                   y1={l21Math.zcy - 1.2 * l21Math.zScale}
                   x2={l21Math.zcx + v * l21Math.zScale}
                   y2={l21Math.zcy + 1.2 * l21Math.zScale}
-                  stroke={v === 0 ? '#8C857B' : '#D8D2C5'}
-                  strokeWidth={v === 0 ? 2.2 : 1.5}
+                  stroke="#2D6A4F"
+                  strokeOpacity={v === 0 ? 0.72 : 0.34}
+                  strokeWidth={v === 0 ? 2.6 : 1.7}
                 />
               </g>
             ))}
+            <circle cx={l21Math.landmarks.zOne.x} cy={l21Math.landmarks.zOne.y} r="6.5" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="2" />
+            <circle cx={l21Math.landmarks.zI.x} cy={l21Math.landmarks.zI.y} r="6.5" fill="#2D6A4F" stroke="#FCFBF7" strokeWidth="2" />
           </g>
           <g data-id="z-cell">
             <rect
@@ -772,14 +1185,98 @@ export function ConformalGridEngine({
               stroke="#B07D2B"
               strokeWidth="3.5"
             />
+            <rect
+              x={l21Math.zCellRect.x}
+              y={l21Math.zCellRect.y + l21Math.zCellRect.h - 14}
+              width="14"
+              height="14"
+              fill="none"
+              stroke="#B07D2B"
+              strokeWidth="2"
+            />
+            <circle cx={l21Math.landmarks.zCorner.x} cy={l21Math.landmarks.zCorner.y} r="5.5" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.8" />
           </g>
           <g data-id="w-fabric-panel">
-            <rect x="970" y="170" width="840" height="740" rx="6" fill="#FCFBF7" stroke="#D8D2C5" strokeWidth="2.5" />
-            <line x1="1010" y1={l21Math.wcy} x2="1770" y2={l21Math.wcy} stroke="#E4DEC9" strokeWidth="1.5" />
-            <line x1={l21Math.wcx} y1="210" x2={l21Math.wcx} y2="870" stroke="#E4DEC9" strokeWidth="1.5" />
+            <rect x="630" y="170" width="600" height="740" rx="6" fill="#FCFBF7" stroke="#D8D2C5" strokeWidth="2.5" />
+            <line x1="650" y1={l21Math.wcy} x2="1210" y2={l21Math.wcy} stroke="#E4DEC9" strokeWidth="1.5" />
+            <line x1={l21Math.wcx} y1="230" x2={l21Math.wcx} y2="810" stroke="#E4DEC9" strokeWidth="1.5" />
+            <circle cx={l21Math.landmarks.wOne.x} cy={l21Math.landmarks.wOne.y} r="6.5" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="2" />
+            <circle cx={l21Math.landmarks.wI.x} cy={l21Math.landmarks.wI.y} r="6.5" fill="#2D6A4F" stroke="#FCFBF7" strokeWidth="2" />
           </g>
-          <g data-id="w-cell">
+          <g data-id="shear-ghost" clipPath="url(#l21-w-clip)">
+            {l21Math.shearContrast > 0.01 && (
+              <path
+                d={l21Math.shearCellPath}
+                fill="#C0392B"
+                fillOpacity="0.11"
+                stroke="#C0392B"
+                strokeWidth="2.6"
+                strokeDasharray="6 4"
+              />
+            )}
+          </g>
+          <g data-id="w-cell" clipPath="url(#l21-w-clip)">
             <path d={l21Math.wCellPath} fill="#B07D2B" fillOpacity="0.28" stroke="#B07D2B" strokeWidth="3.5" />
+            <line x1={l21Math.cornerPx.x} y1={l21Math.cornerPx.y} x2={l21Math.uhEnd.x} y2={l21Math.uhEnd.y} stroke="#1D4E89" strokeWidth="3" />
+            <line x1={l21Math.cornerPx.x} y1={l21Math.cornerPx.y} x2={l21Math.uvEnd.x} y2={l21Math.uvEnd.y} stroke="#2D6A4F" strokeWidth="3" />
+            <path d={l21Math.cornerBoxD} fill="none" stroke="#B07D2B" strokeWidth="2.2" />
+            <circle cx={l21Math.landmarks.wCorner.x} cy={l21Math.landmarks.wCorner.y} r="5.5" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.8" />
+          </g>
+          <g
+            data-id="saddle-u-panel"
+            style={{ cursor: 'grab', touchAction: 'none' }}
+            onPointerDown={handleSaddlePointerDown}
+            onPointerMove={handleSaddlePointerMove}
+            onPointerUp={handleSaddlePointerUp}
+            onPointerCancel={handleSaddlePointerUp}
+          >
+            <rect x="1275" y="170" width="585" height="356" rx="6" fill="#FCFBF7" stroke="#1D4E89" strokeOpacity="0.45" strokeWidth="2.2" />
+            <path d={l21Math.saddleU.floorPath} fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="1.4" />
+            {l21Math.saddleU.floorContours.map((d, idx) => (
+              <path key={`su-fc-${idx}`} d={d} fill="none" stroke="#1D4E89" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 3" />
+            ))}
+            {l21Math.saddleU.quads.map((q, idx) => (
+              <path
+                key={`su-q-${idx}`}
+                d={q.d}
+                fill="#1D4E89"
+                fillOpacity={q.avgZ >= 0 ? 0.14 + Math.min(0.22, q.avgZ * 0.2) : 0.08}
+                stroke="#1D4E89"
+                strokeOpacity="0.58"
+                strokeWidth="1.15"
+              />
+            ))}
+            <line x1={l21Math.saddleU.pinFloor.x} y1={l21Math.saddleU.pinFloor.y} x2={l21Math.saddleU.pinTop.x} y2={l21Math.saddleU.pinTop.y} stroke="#B07D2B" strokeWidth="2" strokeDasharray="3 2" />
+            <circle cx={l21Math.saddleU.pinFloor.x} cy={l21Math.saddleU.pinFloor.y} r="4" fill="#B07D2B" fillOpacity="0.5" />
+            <circle cx={l21Math.saddleU.pinTop.x} cy={l21Math.saddleU.pinTop.y} r="6" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.8" />
+          </g>
+          <g
+            data-id="saddle-v-panel"
+            style={{ cursor: 'grab', touchAction: 'none' }}
+            onPointerDown={handleSaddlePointerDown}
+            onPointerMove={handleSaddlePointerMove}
+            onPointerUp={handleSaddlePointerUp}
+            onPointerCancel={handleSaddlePointerUp}
+          >
+            <rect x="1275" y="544" width="585" height="366" rx="6" fill="#FCFBF7" stroke="#2D6A4F" strokeOpacity="0.45" strokeWidth="2.2" />
+            <path d={l21Math.saddleV.floorPath} fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="1.4" />
+            {l21Math.saddleV.floorContours.map((d, idx) => (
+              <path key={`sv-fc-${idx}`} d={d} fill="none" stroke="#2D6A4F" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="3 3" />
+            ))}
+            {l21Math.saddleV.quads.map((q, idx) => (
+              <path
+                key={`sv-q-${idx}`}
+                d={q.d}
+                fill="#2D6A4F"
+                fillOpacity={q.avgZ >= 0 ? 0.14 + Math.min(0.22, q.avgZ * 0.2) : 0.08}
+                stroke="#2D6A4F"
+                strokeOpacity="0.58"
+                strokeWidth="1.15"
+              />
+            ))}
+            <line x1={l21Math.saddleV.pinFloor.x} y1={l21Math.saddleV.pinFloor.y} x2={l21Math.saddleV.pinTop.x} y2={l21Math.saddleV.pinTop.y} stroke="#B07D2B" strokeWidth="2" strokeDasharray="3 2" />
+            <circle cx={l21Math.saddleV.pinFloor.x} cy={l21Math.saddleV.pinFloor.y} r="4" fill="#B07D2B" fillOpacity="0.5" />
+            <circle cx={l21Math.saddleV.pinTop.x} cy={l21Math.saddleV.pinTop.y} r="6" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.8" />
           </g>
         </>
       )}
@@ -788,41 +1285,109 @@ export function ConformalGridEngine({
         <>
           <defs>
             <clipPath id="l22-flow-clip">
-              <rect x="114" y="232" width="652" height="572" rx="4" />
+              <rect x="61" y="232" width="538" height="568" rx="4" />
             </clipPath>
           </defs>
           <g data-id="flow-panel">
-            <rect x="110" y="170" width="660" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
+            <rect x="55" y="170" width="550" height="740" rx="6" fill="#EFECE3" fillOpacity="0.55" stroke="#D8D2C5" strokeWidth="2.5" />
             <g clipPath="url(#l22-flow-clip)">
               {l22Math.uContours.map((d, i) => (
-                <path key={`l22-uc-${i}`} d={d} fill="none" stroke="#1D4E89" strokeOpacity={i === 3 ? 0.45 : 0.22} strokeWidth={i === 3 ? 2.4 : 1.5} strokeDasharray={i === 3 ? undefined : '4 3'} />
+                <path key={`l22-uc-${i}`} d={d} fill="none" stroke="#1D4E89" strokeOpacity={i === 3 ? 0.62 : 0.30} strokeWidth={i === 3 ? 2.6 : 1.6} strokeDasharray={i === 3 ? undefined : '4 3'} />
               ))}
               {l22Math.vContours.map((d, i) => (
-                <path key={`l22-vc-${i}`} d={d} fill="none" stroke="#2D6A4F" strokeOpacity={i === 3 ? 0.45 : 0.22} strokeWidth={i === 3 ? 2.4 : 1.5} strokeDasharray={i === 3 ? undefined : '4 3'} />
+                <path key={`l22-vc-${i}`} d={d} fill="none" stroke="#2D6A4F" strokeOpacity={i === 3 ? 0.62 : 0.30} strokeWidth={i === 3 ? 2.6 : 1.6} strokeDasharray={i === 3 ? undefined : '4 3'} />
               ))}
             </g>
           </g>
           <g data-id="probe-ring">
-            <circle cx="430" cy="540" r="165" fill="none" stroke="#5E5A52" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="6 4" />
-            <circle cx="430" cy="540" r="7" fill="#1A1917" />
+            <circle cx={l22Math.lcx} cy={l22Math.lcy} r="148" fill="none" stroke="#5E5A52" strokeOpacity="0.55" strokeWidth="2" strokeDasharray="6 4" />
+            <circle cx={l22Math.lcx} cy={l22Math.lcy} r="7" fill="#1A1917" />
           </g>
-          <g data-id="probe-ray" data-origin="430 540">
-            <line x1="430" y1="540" x2={l22Math.probeEnd.x} y2={l22Math.probeEnd.y} stroke="#5E5A52" strokeWidth="3.5" strokeDasharray="5 3" />
-            <circle cx={l22Math.probeEnd.x} cy={l22Math.probeEnd.y} r="7" fill="#5E5A52" stroke="#FCFBF7" strokeWidth="2" />
+          <g data-id="cart-steps" data-origin="330 535">
+            {/* Explicit Cartesian East (Δx) and North (iΔy) infinitesimal basis steps */}
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.lcx + 132} y2={l22Math.lcy} stroke="#1A1917" strokeWidth="3.4" strokeDasharray="5 3" />
+            <circle cx={l22Math.lcx + 132} cy={l22Math.lcy} r="5.5" fill="#1A1917" stroke="#FCFBF7" strokeWidth="1.8" />
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.lcx} y2={l22Math.lcy - 132} stroke="#1A1917" strokeWidth="3.4" strokeDasharray="5 3" />
+            <circle cx={l22Math.lcx} cy={l22Math.lcy - 132} r="5.5" fill="#1A1917" stroke="#FCFBF7" strokeWidth="1.8" />
           </g>
-          <g data-id="grad-vectors" data-origin="430 540">
+          <g data-id="probe-ray" data-origin="330 535">
+            {/* Polar approach step Δz = h·e^{iθ} with subtle Cartesian projection legs */}
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.probeEnd.x} y2={l22Math.lcy} stroke="#7A7366" strokeOpacity="0.55" strokeWidth="1.8" strokeDasharray="3 3" />
+            <line x1={l22Math.probeEnd.x} y1={l22Math.lcy} x2={l22Math.probeEnd.x} y2={l22Math.probeEnd.y} stroke="#7A7366" strokeOpacity="0.55" strokeWidth="1.8" strokeDasharray="3 3" />
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.probeEnd.x} y2={l22Math.probeEnd.y} stroke="#B07D2B" strokeWidth="3.5" />
+            <circle cx={l22Math.probeEnd.x} cy={l22Math.probeEnd.y} r="7" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="2" />
+          </g>
+          <g data-id="grad-vectors" data-origin="330 535">
             <path d={l22Math.gradArcD} fill="none" stroke={l22Math.isAnalytic ? '#B07D2B' : '#C0392B'} strokeWidth="3.5" />
-            <line x1="430" y1="540" x2={l22Math.guEnd.x} y2={l22Math.guEnd.y} stroke="#1D4E89" strokeWidth="5.5" markerEnd="url(#arrow-blue)" />
-            <line x1="430" y1="540" x2={l22Math.gvEnd.x} y2={l22Math.gvEnd.y} stroke="#2D6A4F" strokeWidth="5.5" markerEnd="url(#arrow-green)" />
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.guEnd.x} y2={l22Math.guEnd.y} stroke="#1D4E89" strokeWidth="5.5" markerEnd="url(#arrow-blue)" />
+            <line x1={l22Math.lcx} y1={l22Math.lcy} x2={l22Math.gvEnd.x} y2={l22Math.gvEnd.y} stroke="#2D6A4F" strokeWidth="5.5" markerEnd="url(#arrow-green)" />
             <circle cx={l22Math.guEnd.x} cy={l22Math.guEnd.y} r="6" fill="#1D4E89" />
             <circle cx={l22Math.gvEnd.x} cy={l22Math.gvEnd.y} r="6" fill="#2D6A4F" />
           </g>
-          <g data-id="deriv-panel">
-            <rect x="1030" y="170" width="760" height="740" rx="6" fill="#FCFBF7" stroke={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} strokeWidth="2.5" />
-            <line x1="1070" y1="540" x2="1750" y2="540" stroke="#D8D2C5" strokeWidth="2" />
-            <line x1="1390" y1="210" x2="1390" y2="870" stroke="#D8D2C5" strokeWidth="2" />
+          <g
+            data-id="l22-saddle-u"
+            style={{ cursor: 'grab', touchAction: 'none' }}
+            onPointerDown={handleSaddlePointerDown}
+            onPointerMove={handleSaddlePointerMove}
+            onPointerUp={handleSaddlePointerUp}
+            onPointerCancel={handleSaddlePointerUp}
+          >
+            <rect x="635" y="170" width="450" height="356" rx="6" fill="#FCFBF7" stroke={l22Math.isAnalytic ? '#1D4E89' : '#C0392B'} strokeOpacity="0.55" strokeWidth="2.2" />
+            <path d={l22Math.saddleU.floorPath} fill="#EFECE3" fillOpacity="0.5" stroke="#D8D2C5" strokeWidth="1.3" />
+            {l22Math.saddleU.quads.map((q, idx) => (
+              <path
+                key={`l22-su-${idx}`}
+                d={q.d}
+                fill={l22Math.isAnalytic ? '#1D4E89' : '#C0392B'}
+                fillOpacity={q.avgZ >= 0 ? 0.14 + Math.min(0.22, q.avgZ * 0.22) : 0.08}
+                stroke={l22Math.isAnalytic ? '#1D4E89' : '#C0392B'}
+                strokeOpacity="0.58"
+                strokeWidth="1.1"
+              />
+            ))}
+            <line x1={l22Math.saddleU.pinFloor.x} y1={l22Math.saddleU.pinFloor.y} x2={l22Math.saddleU.pinTop.x} y2={l22Math.saddleU.pinTop.y} stroke="#B07D2B" strokeWidth="2" strokeDasharray="3 2" />
+            <circle cx={l22Math.saddleU.pinTop.x} cy={l22Math.saddleU.pinTop.y} r="5.5" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.6" />
           </g>
-          <g data-id="deriv-vec" data-origin="1390 540">
+          <g
+            data-id="l22-saddle-v"
+            style={{ cursor: 'grab', touchAction: 'none' }}
+            onPointerDown={handleSaddlePointerDown}
+            onPointerMove={handleSaddlePointerMove}
+            onPointerUp={handleSaddlePointerUp}
+            onPointerCancel={handleSaddlePointerUp}
+          >
+            <rect x="635" y="544" width="450" height="366" rx="6" fill="#FCFBF7" stroke="#2D6A4F" strokeOpacity="0.5" strokeWidth="2.2" />
+            <path d={l22Math.saddleV.floorPath} fill="#EFECE3" fillOpacity="0.5" stroke="#D8D2C5" strokeWidth="1.3" />
+            {l22Math.saddleV.quads.map((q, idx) => (
+              <path
+                key={`l22-sv-${idx}`}
+                d={q.d}
+                fill="#2D6A4F"
+                fillOpacity={q.avgZ >= 0 ? 0.14 + Math.min(0.22, q.avgZ * 0.22) : 0.08}
+                stroke="#2D6A4F"
+                strokeOpacity="0.58"
+                strokeWidth="1.1"
+              />
+            ))}
+            <line x1={l22Math.saddleV.pinFloor.x} y1={l22Math.saddleV.pinFloor.y} x2={l22Math.saddleV.pinTop.x} y2={l22Math.saddleV.pinTop.y} stroke="#B07D2B" strokeWidth="2" strokeDasharray="3 2" />
+            <circle cx={l22Math.saddleV.pinTop.x} cy={l22Math.saddleV.pinTop.y} r="5.5" fill="#B07D2B" stroke="#FCFBF7" strokeWidth="1.6" />
+          </g>
+          <g data-id="saddle-grads">
+            {/* 3D uphill gradient ∇u climbing along saddle u + white halo for crisp contrast */}
+            <line x1={l22Math.saddleU.pinFloor.x} y1={l22Math.saddleU.pinFloor.y} x2={l22Math.saddleU.gradFloorEnd.x} y2={l22Math.saddleU.gradFloorEnd.y} stroke="#1D4E89" strokeOpacity="0.45" strokeWidth="2.6" strokeDasharray="4 3" />
+            <line x1={l22Math.saddleU.pinTop.x} y1={l22Math.saddleU.pinTop.y} x2={l22Math.saddleU.gradTopEnd.x} y2={l22Math.saddleU.gradTopEnd.y} stroke="#FCFBF7" strokeWidth="8.5" strokeLinecap="round" />
+            <line x1={l22Math.saddleU.pinTop.x} y1={l22Math.saddleU.pinTop.y} x2={l22Math.saddleU.gradTopEnd.x} y2={l22Math.saddleU.gradTopEnd.y} stroke="#1D4E89" strokeWidth="5" markerEnd="url(#arrow-blue)" />
+            {/* 3D uphill gradient ∇v climbing along saddle v + white halo for crisp contrast */}
+            <line x1={l22Math.saddleV.pinFloor.x} y1={l22Math.saddleV.pinFloor.y} x2={l22Math.saddleV.gradFloorEnd.x} y2={l22Math.saddleV.gradFloorEnd.y} stroke="#2D6A4F" strokeOpacity="0.45" strokeWidth="2.6" strokeDasharray="4 3" />
+            <line x1={l22Math.saddleV.pinTop.x} y1={l22Math.saddleV.pinTop.y} x2={l22Math.saddleV.gradTopEnd.x} y2={l22Math.saddleV.gradTopEnd.y} stroke="#FCFBF7" strokeWidth="8.5" strokeLinecap="round" />
+            <line x1={l22Math.saddleV.pinTop.x} y1={l22Math.saddleV.pinTop.y} x2={l22Math.saddleV.gradTopEnd.x} y2={l22Math.saddleV.gradTopEnd.y} stroke="#2D6A4F" strokeWidth="5" markerEnd="url(#arrow-green)" />
+          </g>
+          <g data-id="deriv-panel">
+            <rect x="1155" y="170" width="705" height="740" rx="6" fill="#FCFBF7" stroke={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} strokeWidth="2.5" />
+            <line x1="1185" y1="540" x2="1830" y2="540" stroke="#D8D2C5" strokeWidth="2" />
+            <line x1={l22Math.wcx} y1="210" x2={l22Math.wcx} y2="870" stroke="#D8D2C5" strokeWidth="2" />
+          </g>
+          <g data-id="deriv-vec" data-origin="1495 540">
             <line x1={l22Math.wcx} y1={l22Math.wcy} x2={l22Math.derivEnd.x} y2={l22Math.derivEnd.y} stroke="#B07D2B" strokeWidth="5" markerEnd="url(#arrow-brass)" />
             <circle cx={l22Math.derivEnd.x} cy={l22Math.derivEnd.y} r="8" fill="#B07D2B" />
           </g>
@@ -1042,14 +1607,14 @@ export function ConformalGridEngine({
       {levelNumber === 21 && (
         <>
           <g data-id="map-bridge">
-            <path id="map-bridge" d="M 750 540 L 970 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
+            <path id="map-bridge" d="M 560 540 L 630 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
           </g>
-          <g data-id="w-curves-h">
+          <g data-id="w-curves-h" clipPath="url(#l21-w-clip)">
             {l21Math.hPaths.map((d, idx) => (
               <path key={`wh-${idx}`} id={idx === 3 ? 'w-curves-h' : undefined} d={d} fill="none" stroke="#1D4E89" strokeOpacity="0.72" strokeWidth={idx === 3 ? 3 : 2} />
             ))}
           </g>
-          <g data-id="w-curves-v">
+          <g data-id="w-curves-v" clipPath="url(#l21-w-clip)">
             {l21Math.vPaths.map((d, idx) => (
               <path key={`wv-${idx}`} id={idx === 3 ? 'w-curves-v' : undefined} d={d} fill="none" stroke="#2D6A4F" strokeOpacity="0.72" strokeWidth={idx === 3 ? 3 : 2} />
             ))}
@@ -1060,12 +1625,25 @@ export function ConformalGridEngine({
       {levelNumber === 22 && (
         <>
           <g data-id="slope-bridge">
-            <path id="slope-bridge" d="M 770 540 L 1030 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
+            <path id="slope-bridge" d="M 1085 540 L 1155 540" fill="none" stroke="#B07D2B" strokeWidth="4" markerEnd="url(#arrow-brass)" />
           </g>
           <g data-id="deriv-locus">
-            <path id="deriv-locus" d={l22Math.locusPath} fill="none" stroke={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} strokeWidth="4" />
+            {/* Dashed vermilion contrast ghost (p = 1.60) when analytic so reader sees the collapsed circle */}
             {l22Math.isAnalytic && (
+              <>
+                <path d={l22Math.ghostLocusPath} fill="#C0392B" fillOpacity="0.06" stroke="#C0392B" strokeOpacity="0.45" strokeWidth="2.4" strokeDasharray="6 4" />
+                <circle cx={l22Math.ghostEastPt.x} cy={l22Math.ghostEastPt.y} r="5" fill="#C0392B" fillOpacity="0.55" />
+                <circle cx={l22Math.ghostNorthPt.x} cy={l22Math.ghostNorthPt.y} r="5" fill="#C0392B" fillOpacity="0.55" />
+              </>
+            )}
+            <path id="deriv-locus" d={l22Math.locusPath} fill="none" stroke={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} strokeWidth="4" />
+            {l22Math.isAnalytic ? (
               <circle cx={l22Math.derivEnd.x} cy={l22Math.derivEnd.y} r="18" fill="#2D6A4F" fillOpacity="0.18" stroke="#2D6A4F" strokeWidth="3" />
+            ) : (
+              <>
+                <circle cx={l22Math.eastPt.x} cy={l22Math.eastPt.y} r="6.5" fill="#1D4E89" stroke="#FCFBF7" strokeWidth="2" />
+                <circle cx={l22Math.northPt.x} cy={l22Math.northPt.y} r="6.5" fill="#2D6A4F" stroke="#FCFBF7" strokeWidth="2" />
+              </>
             )}
           </g>
         </>
@@ -1163,28 +1741,89 @@ export function ConformalGridEngine({
     <>
       {levelNumber === 21 && (
         <>
-          <text data-owner="z-grid-panel" x="145" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">z-PLANE (SQUARE GRID)</text>
-          <text data-owner="z-cell" x="145" y="865" fill="#B07D2B" fontSize="19" fontWeight="700">Highlighted Cell x₀ = {l21Math.cellX.toFixed(2)}</text>
-          <text data-owner="map-bridge" x="780" y="510" fill="#B07D2B" fontSize="20" fontWeight="700">w = (1-r)z + r·z²</text>
-          <text data-owner="w-fabric-panel" x="1005" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">w-PLANE (CONFORMAL FABRIC, r = {l21Math.warp.toFixed(2)})</text>
-          <text data-owner="w-cell" x="1005" y="865" fill="#B07D2B" fontSize="19" fontWeight="700">Every 90° corner stays 90°</text>
+          <text data-owner="z-grid-panel" x="88" y="214" fill="#5E5A52" fontSize="19" fontWeight="700">1 · z-PLANE (INPUT GRID)</text>
+          <text data-owner="z-grid-panel" x={l21Math.landmarks.zOne.x + 10} y={l21Math.landmarks.zOne.y - 10} fill="#1D4E89" fontSize="16" fontWeight="700">+1</text>
+          <text data-owner="z-grid-panel" x={l21Math.landmarks.zI.x + 10} y={l21Math.landmarks.zI.y - 6} fill="#2D6A4F" fontSize="16" fontWeight="700">+i</text>
+          <text data-owner="z-cell" x={l21Math.landmarks.zCorner.x - 24} y={l21Math.landmarks.zCorner.y + 20} fill="#B07D2B" fontSize="15" fontWeight="700">z₀</text>
+          <text data-owner="z-cell" x="88" y="868" fill="#B07D2B" fontSize="17" fontWeight="700">z₀ = {l21Math.cellX.toFixed(2)} + 0.25i (90.0°)</text>
+          <text data-owner="map-bridge" x="595" y="514" textAnchor="middle" fill="#B07D2B" fontSize="17" fontWeight="700">w = z²</text>
+          <text data-owner="w-fabric-panel" x="658" y="214" fill="#5E5A52" fontSize="19" fontWeight="700">2 · w-PLANE (2D→2D CONFORMAL, r={l21Math.warp.toFixed(2)})</text>
+          <text data-owner="w-fabric-panel" x={l21Math.landmarks.wOne.x + 10} y={l21Math.landmarks.wOne.y - 10} fill="#1D4E89" fontSize="15" fontWeight="700">+1 ↦ +1</text>
+          <text data-owner="w-fabric-panel" x={l21Math.landmarks.wI.x - 16} y={l21Math.landmarks.wI.y - 14} fill="#2D6A4F" fontSize="15" fontWeight="700">{l21Math.warp > 0.95 ? '+i ↦ -1' : 'w(+i)'}</text>
+          <text data-owner="w-cell" x="658" y="838" fill="#B07D2B" fontSize="16" fontWeight="700">Conformal corner = {l21Math.conformalDeg.toFixed(1)}° (locked)</text>
+          <text data-owner="shear-ghost" x="658" y="872" fill={l21Math.shearContrast > 0.01 ? '#C0392B' : '#2D6A4F'} fontSize="16" fontWeight="700">
+            {l21Math.shearContrast > 0.01
+              ? `Shear ghost (s=${l21Math.shearContrast.toFixed(2)}): corner breaks to ${l21Math.shearedDeg.toFixed(1)}°`
+              : 'Shear ghost off (s=0.00): zero distortion'}
+          </text>
+          <text data-owner="saddle-u-panel" x="1300" y="206" fill="#1D4E89" fontSize="17" fontWeight="700">3A · 3D u = x² − y²</text>
+          {renderPresetPills(1844, 186, 'saddle-u-panel')}
+          <text data-owner="saddle-u-panel" x={l21Math.saddleU.highPt.x + 10} y={l21Math.saddleU.highPt.y} fill="#1D4E89" fontSize="14" fontWeight="700">u+ (up)</text>
+          <text data-owner="saddle-u-panel" x={l21Math.saddleU.lowPt.x - 62} y={l21Math.saddleU.lowPt.y + 4} fill="#1D4E89" fillOpacity="0.8" fontSize="14" fontWeight="700">u− (down)</text>
+          <text data-owner="saddle-u-panel" x="1300" y="508" fill="#5E5A52" fontSize="13.5" fontWeight="700">Drag saddle to orbit · floor shadow = blue hyperbolas (L22)</text>
+          <text data-owner="saddle-v-panel" x="1300" y="580" fill="#2D6A4F" fontSize="18" fontWeight="700">3B · 3D IMAG SADDLE v(x,y) = 2xy</text>
+          <text data-owner="saddle-v-panel" x={l21Math.saddleV.highPt.x + 10} y={l21Math.saddleV.highPt.y} fill="#2D6A4F" fontSize="14" fontWeight="700">v+ (up)</text>
+          <text data-owner="saddle-v-panel" x={l21Math.saddleV.lowPt.x - 62} y={l21Math.saddleV.lowPt.y + 4} fill="#2D6A4F" fillOpacity="0.8" fontSize="14" fontWeight="700">v− (down)</text>
+          <text data-owner="saddle-v-panel" x="1300" y="890" fill="#5E5A52" fontSize="14" fontWeight="700">Floor shadow = green hyperbola contours (L22)</text>
         </>
       )}
 
       {levelNumber === 22 && (
         <>
-          <text data-owner="flow-panel" x="145" y="218" fill="#5E5A52" fontSize="21" fontWeight="700">z₀ COMPASS · GRADIENTS ∇u &amp; ∇v</text>
-          <text data-owner="grad-vectors" x={l22Math.guEnd.x + 12} y={l22Math.guEnd.y + 6} fill="#1D4E89" fontSize="19" fontWeight="700">∇u</text>
-          <text data-owner="grad-vectors" x={l22Math.gvEnd.x + 12} y={l22Math.gvEnd.y - 6} fill="#2D6A4F" fontSize="19" fontWeight="700">∇v</text>
-          <text data-owner="grad-vectors" x="145" y="832" fill={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} fontSize="18" fontWeight="700">
+          <text data-owner="flow-panel" x="80" y="214" fill="#5E5A52" fontSize="19" fontWeight="700">1 · 2D CONTOURS &amp; GRADIENTS</text>
+          <text data-owner="flow-panel" x="148" y="340" fill="#1D4E89" fillOpacity="0.82" fontSize="14" fontWeight="700">u lower (u−)</text>
+          <text data-owner="flow-panel" x="445" y="720" fill="#1D4E89" fillOpacity="0.88" fontSize="14" fontWeight="700">u higher (u+)</text>
+          <text data-owner="flow-panel" x="95" y="720" fill="#2D6A4F" fillOpacity="0.82" fontSize="14" fontWeight="700">v lower (v−)</text>
+          <text data-owner="flow-panel" x="445" y="340" fill="#2D6A4F" fillOpacity="0.88" fontSize="14" fontWeight="700">v higher (v+)</text>
+          <text data-owner="cart-steps" x={l22Math.lcx + 96} y={l22Math.lcy + 24} fill="#1A1917" stroke="#FCFBF7" strokeWidth="3.5" paintOrder="stroke" fontSize="14.5" fontWeight="700">Δx (East)</text>
+          <text data-owner="cart-steps" x={l22Math.lcx - 86} y={l22Math.lcy - 102} fill="#1A1917" stroke="#FCFBF7" strokeWidth="3.5" paintOrder="stroke" fontSize="14.5" fontWeight="700">iΔy (North)</text>
+          <text data-owner="probe-ray" x={l22Math.probeEnd.x + 8} y={l22Math.probeEnd.y - 10} fill="#B07D2B" stroke="#FCFBF7" strokeWidth="3.5" paintOrder="stroke" fontSize="15" fontWeight="700">Δz = h·e^(iθ)</text>
+          <text data-owner="grad-vectors" x={l22Math.guEnd.x + 10} y={l22Math.guEnd.y + 6} fill="#1D4E89" fontSize="17" fontWeight="700">∇u (uphill)</text>
+          <text data-owner="grad-vectors" x={l22Math.gvEnd.x + 10} y={l22Math.gvEnd.y - 6} fill="#2D6A4F" fontSize="17" fontWeight="700">∇v (uphill)</text>
+          <text data-owner="grad-vectors" x="80" y="832" fill={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} fontSize="17" fontWeight="700">
             ∠(∇u, ∇v) = {l22Math.gradAngleDeg.toFixed(1)}° · |∇u|/|∇v| = {l22Math.gradRatio.toFixed(2)}
           </text>
-          <text data-owner="probe-ray" x="145" y="868" fill="#1D4E89" fontSize="18" fontWeight="700">Approach θ = {params.thetaDeg.toFixed(0)}° (shear p = {l22Math.shear.toFixed(2)})</text>
-          <text data-owner="slope-bridge" x="815" y="510" fill="#B07D2B" fontSize="19" fontWeight="700">Δf / Δz</text>
-          <text data-owner="deriv-panel" x="1065" y="218" fill={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} fontSize="21" fontWeight="700">
-            {l22Math.isAnalytic ? 'CAUCHY–RIEMANN LOCKED (1 SLOPE)' : 'SHEARED (SLOPE DEPENDS ON θ)'}
+          <text data-owner="cart-steps" x="80" y="868" fill="#1A1917" fontSize="16" fontWeight="700">
+            {stepIndex === 1
+              ? `Cartesian: Δz = Δx (East) vs iΔy (North) · p = ${l22Math.shear.toFixed(2)}`
+              : `Δz = Δx+iΔy = h·e^(i·${params.thetaDeg.toFixed(0)}°) · p = ${l22Math.shear.toFixed(2)}`}
           </text>
-          <text data-owner="deriv-vec" x="1065" y="868" fill="#B07D2B" fontSize="19" fontWeight="700">Slope = {l22Math.curSlope.re.toFixed(2)} + {l22Math.curSlope.im.toFixed(2)}i</text>
+          <text data-owner="l22-saddle-u" x="652" y="204" fill={l22Math.isAnalytic ? '#1D4E89' : '#C0392B'} fontSize="15.5" fontWeight="700">
+            2A · u = ½(x² − {l22Math.shear.toFixed(2)}y²)
+          </text>
+          {renderPresetPills(1072, 184, 'l22-saddle-u')}
+          <text data-owner="l22-saddle-u" x={l22Math.saddleU.highPt.x + 8} y={l22Math.saddleU.highPt.y} fill="#1D4E89" fontSize="13" fontWeight="700">u+</text>
+          <text data-owner="l22-saddle-u" x={l22Math.saddleU.lowPt.x - 24} y={l22Math.saddleU.lowPt.y + 4} fill="#1D4E89" fontSize="13" fontWeight="700">u−</text>
+          <text data-owner="l22-saddle-u" x="656" y="508" fill="#5E5A52" fontSize="13" fontWeight="700">
+            {l22Math.isAnalytic ? 'Drag to orbit · Symmetric saddle → ∇u ⊥ ∇v' : 'Drag to orbit · Sheared (p≠1) → ∇u tilts!'}
+          </text>
+          <text data-owner="l22-saddle-v" x="656" y="580" fill="#2D6A4F" fontSize="16" fontWeight="700">2B · 3D v = x·y (45° SADDLE)</text>
+          <text data-owner="l22-saddle-v" x={l22Math.saddleV.highPt.x + 8} y={l22Math.saddleV.highPt.y} fill="#2D6A4F" fontSize="13" fontWeight="700">v+</text>
+          <text data-owner="l22-saddle-v" x={l22Math.saddleV.lowPt.x - 24} y={l22Math.saddleV.lowPt.y + 4} fill="#2D6A4F" fontSize="13" fontWeight="700">v−</text>
+          <text data-owner="l22-saddle-v" x="656" y="892" fill="#5E5A52" fontSize="13" fontWeight="700">Uphill slope at z₀ gives green ∇v</text>
+          <text data-owner="saddle-grads" x={l22Math.saddleU.gradTopEnd.x + 12} y={l22Math.saddleU.gradTopEnd.y + 4} fill="#1D4E89" stroke="#FCFBF7" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="700">∇u</text>
+          <text data-owner="saddle-grads" x={l22Math.saddleV.gradTopEnd.x + 12} y={l22Math.saddleV.gradTopEnd.y - 6} fill="#2D6A4F" stroke="#FCFBF7" strokeWidth="4" paintOrder="stroke" fontSize="17" fontWeight="700">∇v</text>
+          <text data-owner="slope-bridge" x="1120" y="514" textAnchor="middle" fill="#B07D2B" fontSize="16" fontWeight="700">Δf/Δz</text>
+          <text data-owner="deriv-panel" x="1182" y="214" fill={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} fontSize="19" fontWeight="700">
+            {l22Math.isAnalytic ? '3 · CAUCHY–RIEMANN LOCKED (1 SLOPE)' : '3 · SHEARED (CIRCLE = NO 1 DERIVATIVE)'}
+          </text>
+          {l22Math.isAnalytic ? (
+            <>
+              <text data-owner="deriv-locus" x={l22Math.derivEnd.x} y={l22Math.derivEnd.y + 38} textAnchor="middle" fill="#2D6A4F" fontSize="15" fontWeight="700">E(0°) = N(90°) = f&apos;(z₀)</text>
+              <text data-owner="deriv-locus" x="1645" y="262" textAnchor="middle" fill="#C0392B" fillOpacity="0.85" fontSize="14" fontWeight="700">If sheared (p=1.6): slopes split into circle</text>
+            </>
+          ) : (
+            <>
+              <text data-owner="deriv-locus" x={l22Math.eastPt.x + 12} y={l22Math.eastPt.y - 6} fill="#1D4E89" fontSize="15" fontWeight="700">East (θ=0°)</text>
+              <text data-owner="deriv-locus" x={l22Math.northPt.x + 12} y={l22Math.northPt.y + 18} fill="#2D6A4F" fontSize="15" fontWeight="700">North (θ=90°)</text>
+            </>
+          )}
+          <text data-owner="deriv-vec" x="1182" y="832" fill={l22Math.isAnalytic ? '#2D6A4F' : '#C0392B'} fontSize="16" fontWeight="700">
+            East(0°) = {l22Math.eastSlope.re.toFixed(2)}+{l22Math.eastSlope.im.toFixed(2)}i · North(90°) = {l22Math.northSlope.re.toFixed(2)}+{l22Math.northSlope.im.toFixed(2)}i
+          </text>
+          <text data-owner="deriv-vec" x="1182" y="868" fill="#B07D2B" fontSize="18" fontWeight="700">
+            Live Δf/Δz (θ={params.thetaDeg.toFixed(0)}°) = {l22Math.curSlope.re.toFixed(2)} + {l22Math.curSlope.im.toFixed(2)}i
+          </text>
         </>
       )}
 

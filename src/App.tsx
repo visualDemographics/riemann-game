@@ -61,8 +61,8 @@ function defaultParamsForLevel(levelNum: number): EngineParams {
   if (levelNum === 18) return { k: 1, sigma: 1.35, t: 3.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
   if (levelNum === 19) return { k: 1, sigma: 0.92, t: 3.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
   if (levelNum === 20) return { k: 1, sigma: 0.5, t: 14.1347, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
-  if (levelNum === 21) return { k: 0.4, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
-  if (levelNum === 22) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 21) return { k: 0.4, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 0.45 };
+  if (levelNum === 22) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 18, r: 1.0, p: 1.0 };
   if (levelNum === 23) return { k: 1, sigma: 1.1, t: 0.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
   if (levelNum === 24) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 35, r: 1.1, p: 1.0 };
   if (levelNum === 25) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 90, r: 0.0, p: 1.0 };
