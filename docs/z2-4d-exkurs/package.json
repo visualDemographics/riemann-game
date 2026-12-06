@@ -1,0 +1,11 @@
+{
+  "name": "z2-4d-exkurs",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && node scripts/inline-bundle.mjs"
+  }
+}

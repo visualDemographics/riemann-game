@@ -7,6 +7,7 @@ interface AtlasDrawerProps {
   readonly currentLevel: number;
   readonly onSelectLevel: (levelNum: number) => void;
   readonly onSelectChapter?: (chapter: ChapterNumber) => void;
+  readonly onOpenDeepDive?: () => void;
   readonly onClose: () => void;
 }
 
@@ -15,6 +16,7 @@ export function AtlasDrawer({
   currentLevel,
   onSelectLevel,
   onSelectChapter,
+  onOpenDeepDive,
   onClose,
 }: AtlasDrawerProps) {
   if (!open) return null;
@@ -99,17 +101,31 @@ export function AtlasDrawer({
                 <h3 className="font-folio-mono text-xs font-semibold uppercase tracking-wider text-[#1D4E89]">
                   World {w.worldNum} · {w.worldTitle}
                 </h3>
-                {(w.worldNum === 1 || w.worldNum === 2 || w.worldNum === 3) && onSelectChapter && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectChapter(w.worldNum as ChapterNumber);
-                      onClose();
-                    }}
-                    className="cursor-pointer rounded-[2px] border border-[#D8D2C5] bg-[#FCFBF7] px-2.5 py-0.5 font-folio-mono text-[11px] text-[#B07D2B] transition hover:border-[#B07D2B]"
-                  >
-                    Chapter {w.worldNum} Cover →
-                  </button>
+                {(w.worldNum === 1 || w.worldNum === 2 || w.worldNum === 3 || w.worldNum === 4) && onSelectChapter && (
+                  <div className="flex items-center gap-2">
+                    {w.worldNum === 3 && onOpenDeepDive && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onOpenDeepDive();
+                          onClose();
+                        }}
+                        className="cursor-pointer rounded-[2px] border border-[#B07D2B] bg-[#FCFBF7] px-2.5 py-0.5 font-folio-mono text-[11px] font-semibold text-[#B07D2B] transition hover:bg-[#B07D2B] hover:text-[#FCFBF7]"
+                      >
+                        Deep Dive: 4D z² →
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectChapter(w.worldNum as ChapterNumber);
+                        onClose();
+                      }}
+                      className="cursor-pointer rounded-[2px] border border-[#D8D2C5] bg-[#FCFBF7] px-2.5 py-0.5 font-folio-mono text-[11px] text-[#B07D2B] transition hover:border-[#B07D2B]"
+                    >
+                      Chapter {w.worldNum} Cover →
+                    </button>
+                  </div>
                 )}
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">

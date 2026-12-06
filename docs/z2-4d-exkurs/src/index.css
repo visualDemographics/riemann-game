@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: #060913;
+  color: #e2e8f0;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.katex {
+  font-size: 1.02em;
+}
+
+input[type="range"].obs-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #1e293b;
+  outline: none;
+}
+
+input[type="range"].obs-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 2px solid #060913;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+}
+
+input[type="range"].obs-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 2px solid #060913;
+  cursor: pointer;
+}

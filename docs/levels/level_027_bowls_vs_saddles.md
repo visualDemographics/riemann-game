@@ -11,12 +11,13 @@ Edit this file and save—Vite hot-reloads Level 27 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 27 // BOWLS VS. SADDLES (MAX MODULUS)"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 3 · ENGINE E3 · BOUNDARY MAXIMUM"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Scrub shift k and angle θ"` |
-| `mod-disk` | `panel` | `110, 170, 660, 740` | Left disk `|z| ≤ 1.35` hosting modulus surface `|z² + k|` |
-| `mod-contours` | `zone` | `210, 320, 440, 440` | Concentric Brass level-set contours inside the disk |
-| `mod-ascent` | `vector` | `430, 310, 240, 240` | Vermilion steepest-ascent ray from center to rim |
-| `mod-profile-panel` | `panel` | `1010, 170, 780, 740` | Right radial height profile `|f(r e^{iθ})|` |
-| `mod-profile-curve` | `flow` | `1090, 300, 620, 480` | Prussian Blue height curve climbing toward the boundary |
-| `mod-boundary-max` | `node` | `1090, 290, 620, 80` | Vermilion boundary peak marker on the right rim |
+| `mod-disk` | `panel` | `60, 170, 520, 740` | Left 2D disk `|z| ≤ 1.35` hosting Cassini ovals of `|z² + k|` |
+| `mod-contours` | `zone` | `120, 320, 400, 400` | Exact Brass Cassini level-set contours and green zeros inside the disk |
+| `mod-ascent` | `vector` | `320, 320, 210, 210` | Vermilion steepest-ascent ray from center to rim |
+| `mod-surface` | `panel` | `610, 170, 600, 740` | Center interactive 3D modulus surface `|z² + k|` showing zero bowls, central saddle, and rim peak |
+| `mod-profile-panel` | `panel` | `1240, 170, 620, 740` | Right radial height profile `|f(r e^{iθ})|` |
+| `mod-profile-curve` | `flow` | `1295, 300, 510, 480` | Prussian Blue height curve climbing toward the boundary |
+| `mod-boundary-max` | `node` | `1295, 290, 510, 80` | Vermilion boundary peak marker on the right rim |
 
 ---
 
@@ -26,6 +27,7 @@ Edit this file and save—Vite hot-reloads Level 27 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@mdisk` | `mod-disk, mod-contours, mod-ascent` |
+| `@msurf` | `mod-surface` |
 | `@mprof` | `mod-profile-panel, mod-profile-curve, mod-boundary-max` |
 
 ---
@@ -34,9 +36,9 @@ Edit this file and save—Vite hot-reloads Level 27 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Disk Modulus Surface` | `fit(@mdisk, pad=80)` | `mod-disk, mod-contours` | `-` | `@hud, mod-ascent, @mprof` | `sweep(mod-contours, 0.2, 1.0)` |
-| `2` | `2 · Climb Outward Along θ` | `fit(@mdisk, pad=76)` | `@mdisk` | `-` | `@hud, @mprof` | `sweep(mod-ascent, 0.05, 1.0); pulse(mod-ascent)` |
-| `3` | `3 · Maximum Always Hits the Rim` | `fit(@mprof, pad=74)` | `@mprof` | `@mdisk` | `@hud` | `trace(mod-profile-curve, #1D4E89); pulse(mod-boundary-max)` |
+| `1` | `1 · 3D Modulus Surface` | `fit(@mdisk, @msurf, pad=72)` | `mod-disk, mod-contours, @msurf` | `-` | `@hud, mod-ascent, @mprof` | `sweep(mod-contours, 0.2, 1.0)` |
+| `2` | `2 · Climb Outward Along θ` | `fit(@mdisk, @msurf, pad=72)` | `@mdisk, @msurf` | `-` | `@hud, @mprof` | `sweep(mod-ascent, 0.05, 1.0); pulse(mod-ascent)` |
+| `3` | `3 · Maximum Always Hits the Rim` | `fit(@msurf, @mprof, pad=70)` | `@msurf, @mprof` | `@mdisk` | `@hud` | `trace(mod-profile-curve, #1D4E89); pulse(mod-boundary-max)` |
 | `4` | `4 · Explore Max Modulus` | `full` | `*` | `-` | `-` | `reset` |
 
 ---

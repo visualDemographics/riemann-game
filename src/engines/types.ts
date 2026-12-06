@@ -17,4 +17,5 @@ export interface EngineStageProps {
   readonly stepIndex: number;
   readonly params: EngineParams;
   readonly inspectorOpen: boolean;
+  readonly onOpenDeepDive?: (mode: 1 | 2 | 3 | 4 | 5 | 6) => void;
 }

@@ -370,7 +370,7 @@ export function SeriesBlockEngine({
                 y2={lk.y2}
                 stroke={lk.n % 2 === 1 ? '#2D6A4F' : '#B07D2B'}
                 strokeWidth={lk.n === 1 ? 5 : 4.2}
-                markerEnd={lk.n % 2 === 1 ? 'url(#arrow-green)' : 'url(#arrow-brass)'}
+                markerEnd={lk.n % 2 === 1 ? 'url(#arrow-pine)' : 'url(#arrow-brass)'}
               />
               <circle cx={lk.x2} cy={lk.y2} r="4.5" fill="#FCFBF7" stroke={lk.n % 2 === 1 ? '#2D6A4F' : '#B07D2B'} strokeWidth="2.5" />
             </g>

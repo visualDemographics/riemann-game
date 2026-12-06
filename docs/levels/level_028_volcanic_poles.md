@@ -11,12 +11,13 @@ Edit this file and save—Vite hot-reloads Level 28 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 28 // VOLCANIC POLES & LIGHTHOUSE WINDING"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 3 · ENGINE E3 · ARGUMENT PRINCIPLE"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Walk θ around 1/(z-1) and scrub radius r"` |
-| `pole-z-panel` | `panel` | `110, 170, 660, 740` | Left `z`-plane centered on the simple pole `z = 1` |
-| `pole-loop` | `zone` | `260, 370, 340, 340` | Dashed Prussian Blue walking loop around `z = 1` |
-| `pole-walker` | `node` | `400, 370, 60, 60` | Moving walker dot `z = 1 + r e^{iθ}` |
-| `pole-w-panel` | `panel` | `1010, 170, 780, 740` | Right `w`-plane hosting the `w = 1/(z-1)` lighthouse beacon |
-| `pole-beacon` | `vector` | `1240, 390, 300, 300` | Rotating Burnished Brass lighthouse beam `w = (1/r) e^{-iθ}` |
-| `pole-orbit` | `flow` | `1240, 390, 300, 300` | Vermilion traced clockwise orbit of the beacon tip |
+| `pole-z-panel` | `panel` | `60, 170, 520, 740` | Left `z`-plane centered on the simple pole `z = 1` |
+| `pole-loop` | `zone` | `150, 370, 340, 340` | Dashed Prussian Blue walking loop around `z = 1` |
+| `pole-walker` | `node` | `290, 370, 60, 60` | Moving walker dot `z = 1 + r e^{iθ}` |
+| `pole-volcano` | `panel` | `610, 170, 600, 740` | Center interactive 3D volcanic pole surface `|1/(z-1)| = 1/r` with lifted walk ring |
+| `pole-w-panel` | `panel` | `1240, 170, 620, 740` | Right `w`-plane hosting the `w = 1/(z-1)` lighthouse beacon |
+| `pole-beacon` | `vector` | `1400, 390, 300, 300` | Rotating Burnished Brass lighthouse beam `w = (1/r) e^{-iθ}` |
+| `pole-orbit` | `flow` | `1400, 390, 300, 300` | Vermilion traced clockwise orbit of the beacon tip |
 
 ---
 
@@ -26,6 +27,7 @@ Edit this file and save—Vite hot-reloads Level 28 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@pz` | `pole-z-panel, pole-loop, pole-walker` |
+| `@pvolc` | `pole-volcano` |
 | `@pw` | `pole-w-panel, pole-beacon, pole-orbit` |
 
 ---
@@ -34,9 +36,9 @@ Edit this file and save—Vite hot-reloads Level 28 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Walk Around Pole z = 1` | `fit(@pz, pad=80)` | `@pz` | `-` | `@hud, @pw` | `trace(pole-loop, #1D4E89); pulse(pole-walker)` |
-| `2` | `2 · Beacon Spins Backwards (-θ)` | `fit(@pw, pad=76)` | `@pw` | `@pz` | `@hud` | `spin(pole-beacon, -240, 1.0, 0); trace(pole-orbit, #C0392B)` |
-| `3` | `3 · One Loop = -360° Winding` | `fit(@pz, @pw, pad=72)` | `@pz, @pw` | `-` | `@hud` | `trace(pole-orbit, #C0392B); pulse(pole-walker)` |
+| `1` | `1 · Walk Around Pole z = 1` | `fit(@pz, @pvolc, pad=72)` | `@pz, @pvolc` | `-` | `@hud, @pw` | `trace(pole-loop, #1D4E89); pulse(pole-walker)` |
+| `2` | `2 · Beacon Spins Backwards (-θ)` | `fit(@pvolc, @pw, pad=72)` | `@pvolc, @pw` | `@pz` | `@hud` | `spin(pole-beacon, -240, 1.0, 0); trace(pole-orbit, #C0392B)` |
+| `3` | `3 · One Loop = -360° Winding` | `fit(@pz, @pvolc, @pw, pad=66)` | `@pz, @pvolc, @pw` | `-` | `@hud` | `trace(pole-orbit, #C0392B); pulse(pole-walker)` |
 | `4` | `4 · Explore Pole Winding` | `full` | `*` | `-` | `-` | `reset` |
 
 ---

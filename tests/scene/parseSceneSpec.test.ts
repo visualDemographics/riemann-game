@@ -10,18 +10,18 @@ import {
 } from '../../src/scene/parseSceneSpec.ts';
 
 describe('parseSceneSpec & Scene Runtime', () => {
-  it('catalogs Level 00 Overture + 100 levels with L00–L30 playable', () => {
+  it('catalogs Level 00 Overture + 100 levels with L00–L40 playable', () => {
     expect(LEVEL_CATALOG.length).toBe(101);
     const playable = LEVEL_CATALOG.filter((l) => l.playable).map((l) => l.number);
-    expect(playable).toEqual(Array.from({ length: 31 }, (_, i) => i));
+    expect(playable).toEqual(Array.from({ length: 41 }, (_, i) => i));
   });
 
-  it('parses all 31 R1 Markdown specs (L00–L30) and enforces deterministic bidirectional rollback', () => {
+  it('parses all 41 Markdown specs (L00–L40) and enforces deterministic bidirectional rollback', () => {
     const files = fs
       .readdirSync(path.resolve('docs/levels'))
       .filter((f) => /^level_\d{3}_.+\.md$/.test(f))
       .sort();
-    expect(files.length).toBe(31);
+    expect(files.length).toBe(41);
 
     for (const f of files) {
       const md = fs.readFileSync(path.resolve('docs/levels', f), 'utf8');

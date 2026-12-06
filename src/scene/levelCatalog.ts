@@ -192,7 +192,7 @@ function engineForLevel(world: number, levelNum: number): EngineId {
   return 'E8';
 }
 
-const PLAYABLE_LEVELS = new Set(Array.from({ length: 31 }, (_, i) => i));
+const PLAYABLE_LEVELS = new Set(Array.from({ length: 41 }, (_, i) => i));
 
 const LEVEL_00_OVERTURE: LevelCatalogEntry = {
   number: 0,

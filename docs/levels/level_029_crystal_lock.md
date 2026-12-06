@@ -11,12 +11,13 @@ Edit this file and save—Vite hot-reloads Level 29 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 29 // THE CRYSTAL LOCK (IDENTITY THEOREM)"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 3 · ENGINE E3 · RIGID CONTINUATION"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Add seam tweak k > 0 to test uniqueness"` |
-| `disk-base` | `panel` | `110, 170, 720, 740` | Left plane hosting base analytic disk `D₁` (Prussian Blue) |
-| `disk-ext` | `zone` | `320, 360, 360, 360` | Second overlapping analytic disk `D₂` (Burnished Brass) |
-| `overlap-lens` | `zone` | `310, 410, 140, 260` | Forest Pine overlap lens `D₁ ∩ D₂` |
-| `seam-panel` | `panel` | `1010, 170, 780, 740` | Right overlap seam comparison plot |
-| `seam-analytic` | `flow` | `1080, 320, 640, 440` | Prussian Blue true analytic continuation along `D₁ ∩ D₂` |
-| `seam-tweak` | `flow` | `1080, 320, 640, 440` | Candidate second extension (Forest Pine when locked, Vermilion when torn) |
+| `disk-base` | `panel` | `60, 170, 520, 740` | Left plane hosting base analytic disk `D₁` (Prussian Blue) |
+| `disk-ext` | `zone` | `210, 390, 290, 290` | Second overlapping analytic disk `D₂` (Burnished Brass) |
+| `overlap-lens` | `zone` | `245, 430, 120, 220` | Forest Pine overlap lens `D₁ ∩ D₂` |
+| `crystal-surface` | `panel` | `610, 170, 600, 740` | Center interactive 3D analytic crystal sheet welding `D₁` and `D₂` across the overlap seam |
+| `seam-panel` | `panel` | `1240, 170, 620, 740` | Right overlap seam comparison plot |
+| `seam-analytic` | `flow` | `1295, 320, 510, 440` | Prussian Blue true analytic continuation along `D₁ ∩ D₂` |
+| `seam-tweak` | `flow` | `1295, 320, 510, 440` | Candidate second extension (Forest Pine when locked, Vermilion when torn) |
 
 ---
 
@@ -26,6 +27,7 @@ Edit this file and save—Vite hot-reloads Level 29 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@disks` | `disk-base, disk-ext, overlap-lens` |
+| `@csurf` | `crystal-surface` |
 | `@seam` | `seam-panel, seam-analytic, seam-tweak` |
 
 ---
@@ -34,9 +36,9 @@ Edit this file and save—Vite hot-reloads Level 29 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Overlapping Analytic Disks` | `fit(@disks, pad=80)` | `@disks` | `-` | `@hud, @seam` | `sweep(disk-ext, 0.25, 1.0); pulse(overlap-lens)` |
-| `2` | `2 · Overlap Lens Locks Every Taylor Term` | `fit(@seam, pad=76)` | `@seam` | `@disks` | `@hud` | `trace(seam-analytic, #1D4E89); trace(seam-tweak, #2D6A4F, 0.55)` |
-| `3` | `3 · Two Extensions Must Be Identical` | `fit(@disks, @seam, pad=72)` | `@disks, @seam` | `-` | `@hud` | `trace(seam-tweak, #2D6A4F); pulse(overlap-lens)` |
+| `1` | `1 · Overlapping Analytic Disks` | `fit(@disks, @csurf, pad=72)` | `@disks, @csurf` | `-` | `@hud, @seam` | `sweep(disk-ext, 0.25, 1.0); pulse(overlap-lens)` |
+| `2` | `2 · Overlap Lens Locks Every Taylor Term` | `fit(@csurf, @seam, pad=72)` | `@csurf, @seam` | `@disks` | `@hud` | `trace(seam-analytic, #1D4E89); trace(seam-tweak, #2D6A4F, 0.55)` |
+| `3` | `3 · Two Extensions Must Be Identical` | `fit(@disks, @csurf, @seam, pad=66)` | `@disks, @csurf, @seam` | `-` | `@hud` | `trace(seam-tweak, #2D6A4F); pulse(overlap-lens)` |
 | `4` | `4 · Explore Crystal Rigidity` | `full` | `*` | `-` | `-` | `reset` |
 
 ---

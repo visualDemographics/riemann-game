@@ -1,7 +1,8 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import { Compass, Layers, Maximize2, PanelLeftClose, PanelLeftOpen, ScanSearch } from 'lucide-react';
+import { Compass, Layers, Maximize2, PanelLeftClose, PanelLeftOpen, ScanSearch, Sparkles } from 'lucide-react';
 import { AtlasDrawer } from './app/AtlasDrawer.tsx';
 import { ChapterCoverPage, type ChapterNumber } from './components/ChapterCoverPage.tsx';
+import type { DeepDiveModeId } from './components/deepDive/Z2DeepDivePage.tsx';
 import { LandingPage } from './components/LandingPage.tsx';
 import { NarrationPane } from './components/NarrationPane.tsx';
 import { StageLightbox } from './components/StageLightbox.tsx';
@@ -19,10 +20,17 @@ const SeriesBlockEngine = lazy(() =>
 const ConformalGridEngine = lazy(() =>
   import('./engines/E3/ConformalGridEngine.tsx').then((m) => ({ default: m.ConformalGridEngine })),
 );
+const GammaEngine = lazy(() =>
+  import('./engines/E4/GammaEngine.tsx').then((m) => ({ default: m.GammaEngine })),
+);
+const Z2DeepDivePage = lazy(() =>
+  import('./components/deepDive/Z2DeepDivePage.tsx').then((m) => ({ default: m.Z2DeepDivePage })),
+);
 
 type AppRoute =
   | { readonly kind: 'landing' }
   | { readonly kind: 'chapter'; readonly chapter: ChapterNumber }
+  | { readonly kind: 'deepDive'; readonly mode: DeepDiveModeId; readonly returnLevel?: number }
   | { readonly kind: 'level'; readonly level: number };
 
 function parseRouteFromHash(): AppRoute {
@@ -30,7 +38,16 @@ function parseRouteFromHash(): AppRoute {
   if (!hash || hash === '#' || hash === '#/' || hash === '#/landing' || hash === '#/level/000') {
     return { kind: 'landing' };
   }
-  const chMatch = hash.match(/^#\/chapter\/([123])$/);
+  if (hash.startsWith('#/chapter/3/deep-dive')) {
+    const qIdx = hash.indexOf('?');
+    const sp = new URLSearchParams(qIdx >= 0 ? hash.slice(qIdx + 1) : '');
+    const mRaw = Number(sp.get('mode') ?? '1');
+    const mode = ([1, 2, 3, 4, 5, 6].includes(mRaw) ? mRaw : 1) as DeepDiveModeId;
+    const fromRaw = sp.get('from');
+    const returnLevel = fromRaw !== null && /^\d+$/.test(fromRaw) ? Number(fromRaw) : undefined;
+    return { kind: 'deepDive', mode, returnLevel };
+  }
+  const chMatch = hash.match(/^#\/chapter\/([1234])$/);
   if (chMatch) {
     return { kind: 'chapter', chapter: Number(chMatch[1]) as ChapterNumber };
   }
@@ -63,7 +80,7 @@ function defaultParamsForLevel(levelNum: number): EngineParams {
   if (levelNum === 20) return { k: 1, sigma: 0.5, t: 14.1347, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.5, p: 2.0 };
   if (levelNum === 21) return { k: 0.4, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 0.45 };
   if (levelNum === 22) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 18, r: 1.0, p: 1.0 };
-  if (levelNum === 23) return { k: 1, sigma: 1.1, t: 0.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 23) return { k: 1, sigma: 1.1, t: 0.6, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.16, p: 1.0 };
   if (levelNum === 24) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 35, r: 1.1, p: 1.0 };
   if (levelNum === 25) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 90, r: 0.0, p: 1.0 };
   if (levelNum === 26) return { k: 1, sigma: 0.35, t: 0.2, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.55, p: 1.0 };
@@ -71,6 +88,16 @@ function defaultParamsForLevel(levelNum: number): EngineParams {
   if (levelNum === 28) return { k: 1, sigma: 1.0, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 240, r: 0.55, p: 1.0 };
   if (levelNum === 29) return { k: 0.0, sigma: 0.65, t: 0.5, n: 3, contMin: -0.4, thetaDeg: 45, r: 0.8, p: 1.0 };
   if (levelNum === 30) return { k: 1, sigma: 1.0, t: 3.0, n: 3, contMin: -0.5, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 31) return { k: 4, sigma: 1.0, t: 0, n: 8, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 32) return { k: 1, sigma: 1.0, t: 0, n: 20, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 33) return { k: 1, sigma: 1.0, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.35, p: 1.0 };
+  if (levelNum === 34) return { k: 1, sigma: 3.0, t: 2.0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 35) return { k: 1, sigma: 2.0, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 36) return { k: 1, sigma: 1.5, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 37) return { k: 1, sigma: -0.5, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 38) return { k: 1, sigma: 2.0, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 2.5, p: 1.0 };
+  if (levelNum === 39) return { k: 1, sigma: 0.35, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
+  if (levelNum === 40) return { k: 1, sigma: 2.0, t: 0, n: 3, contMin: -0.4, thetaDeg: 45, r: 1.0, p: 1.0 };
   return { k: 1.0, sigma: 1.5, t: 6.0, n: 2, contMin: -0.4, thetaDeg: 90, r: 1.0, p: 2.0 };
 }
 
@@ -114,6 +141,15 @@ export default function App() {
     setLightboxOpen(false);
   }, []);
 
+  const openDeepDive = useCallback((mode: DeepDiveModeId = 1, fromLevel?: number) => {
+    const q = new URLSearchParams({ mode: String(mode) });
+    if (fromLevel !== undefined) q.set('from', String(fromLevel));
+    window.location.hash = `#/chapter/3/deep-dive?${q.toString()}`;
+    setRoute({ kind: 'deepDive', mode, returnLevel: fromLevel });
+    setInspectorOpen(false);
+    setLightboxOpen(false);
+  }, []);
+
   useEffect(() => {
     const onHashChange = () => {
       const next = parseRouteFromHash();
@@ -126,6 +162,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (route.kind === 'deepDive') return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isTextInput =
@@ -157,7 +194,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [spec]);
+  }, [spec, route.kind]);
 
   if (route.kind === 'landing') {
     return (
@@ -172,6 +209,7 @@ export default function App() {
           currentLevel={0}
           onSelectLevel={selectLevel}
           onSelectChapter={selectChapter}
+          onOpenDeepDive={() => openDeepDive(1)}
           onClose={() => setAtlasOpen(false)}
         />
       </>
@@ -179,12 +217,14 @@ export default function App() {
   }
 
   if (route.kind === 'chapter') {
-    const startLevel = route.chapter === 1 ? 1 : route.chapter === 2 ? 11 : 21;
+    const startLevel =
+      route.chapter === 1 ? 1 : route.chapter === 2 ? 11 : route.chapter === 3 ? 21 : 31;
     return (
       <>
         <ChapterCoverPage
           chapter={route.chapter}
           onStart={() => selectLevel(startLevel)}
+          onOpenDeepDive={route.chapter === 3 ? () => openDeepDive(1) : undefined}
           onOpenAtlas={() => setAtlasOpen(true)}
           onGoLanding={goLanding}
         />
@@ -193,6 +233,38 @@ export default function App() {
           currentLevel={startLevel}
           onSelectLevel={selectLevel}
           onSelectChapter={selectChapter}
+          onOpenDeepDive={() => openDeepDive(1)}
+          onClose={() => setAtlasOpen(false)}
+        />
+      </>
+    );
+  }
+
+  if (route.kind === 'deepDive') {
+    return (
+      <>
+        <Suspense
+          fallback={
+            <div className="flex h-screen items-center justify-center bg-[#F7F4EC] font-folio-mono text-xs text-[#5E5A52]">
+              Loading Chapter 03 Deep Dive…
+            </div>
+          }
+        >
+          <Z2DeepDivePage
+            initialMode={route.mode}
+            returnLevel={route.returnLevel}
+            onBackToLevel={selectLevel}
+            onBackToChapter3={() => selectChapter(3)}
+            onGoLanding={goLanding}
+            onOpenAtlas={() => setAtlasOpen(true)}
+          />
+        </Suspense>
+        <AtlasDrawer
+          open={atlasOpen}
+          currentLevel={route.returnLevel ?? 21}
+          onSelectLevel={selectLevel}
+          onSelectChapter={selectChapter}
+          onOpenDeepDive={() => openDeepDive(1)}
           onClose={() => setAtlasOpen(false)}
         />
       </>
@@ -221,6 +293,32 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-2">
+          {levelNumber >= 21 && levelNumber <= 28 && (
+            <button
+              type="button"
+              onClick={() =>
+                openDeepDive(
+                  levelNumber === 21
+                    ? 1
+                    : levelNumber === 22 || levelNumber === 26
+                      ? 4
+                      : levelNumber === 23
+                        ? 2
+                        : levelNumber === 27
+                          ? 6
+                          : levelNumber === 28
+                            ? 5
+                            : 3,
+                  levelNumber,
+                )
+              }
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[2px] border border-[#B07D2B] bg-[#FCFBF7] px-2.5 py-1 font-folio-mono text-xs font-semibold text-[#B07D2B] transition hover:bg-[#B07D2B] hover:text-[#FCFBF7]"
+              title="Open Chapter 03 Deep Dive: 4D Geometry of z²"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Deep Dive: 4D z²
+            </button>
+          )}
           <button
             type="button"
             aria-pressed={narrationOpen}
@@ -291,17 +389,26 @@ export default function App() {
               <Suspense
                 fallback={
                   <div className="flex aspect-video w-full items-center justify-center bg-[#FCFBF7] font-folio-mono text-xs text-[#5E5A52]">
-                    Initializing Archival Plate Engine E1...
+                    Initializing Archival Plate Engine...
                   </div>
                 }
               >
-                {catalogEntry?.engine === 'E3' ? (
+                {catalogEntry?.engine === 'E4' ? (
+                  <GammaEngine
+                    levelNumber={levelNumber}
+                    spec={spec}
+                    stepIndex={stepIndex}
+                    params={params}
+                    inspectorOpen={inspectorOpen}
+                  />
+                ) : catalogEntry?.engine === 'E3' ? (
                   <ConformalGridEngine
                     levelNumber={levelNumber}
                     spec={spec}
                     stepIndex={stepIndex}
                     params={params}
                     inspectorOpen={inspectorOpen}
+                    onOpenDeepDive={(m) => openDeepDive(m, levelNumber)}
                   />
                 ) : catalogEntry?.engine === 'E2' ? (
                   <SeriesBlockEngine
@@ -349,6 +456,7 @@ export default function App() {
         currentLevel={levelNumber}
         onSelectLevel={selectLevel}
         onSelectChapter={selectChapter}
+        onOpenDeepDive={() => openDeepDive(1)}
         onClose={() => setAtlasOpen(false)}
       />
 
@@ -360,13 +468,22 @@ export default function App() {
         {spec && (
           <div className="w-full max-w-[1600px] border border-[#D8D2C5] rounded-[2px] overflow-hidden">
             <Suspense fallback={<div className="aspect-video w-full bg-[#FCFBF7]" />}>
-              {catalogEntry?.engine === 'E3' ? (
+              {catalogEntry?.engine === 'E4' ? (
+                <GammaEngine
+                  levelNumber={levelNumber}
+                  spec={spec}
+                  stepIndex={stepIndex}
+                  params={params}
+                  inspectorOpen={inspectorOpen}
+                />
+              ) : catalogEntry?.engine === 'E3' ? (
                 <ConformalGridEngine
                   levelNumber={levelNumber}
                   spec={spec}
                   stepIndex={stepIndex}
                   params={params}
                   inspectorOpen={inspectorOpen}
+                  onOpenDeepDive={(m) => openDeepDive(m, levelNumber)}
                 />
               ) : catalogEntry?.engine === 'E2' ? (
                 <SeriesBlockEngine

@@ -11,12 +11,13 @@ Edit this file and save—Vite hot-reloads Level 26 in the browser immediately.
 | `hud-header` | `hud` | `60, 28, 780, 62` | Top-left title `"LEVEL 26 // NO MOUNTAIN PEAKS (∇²u = 0)"` |
 | `hud-badge` | `hud` | `1470, 28, 390, 56` | Top-right badge `"WORLD 3 · ENGINE E3 · HARMONIC AVERAGE"` |
 | `hud-footer` | `hud` | `60, 982, 1800, 64` | Bottom prompt `"Interactive Mode: Move center x₀ and ring r"` |
-| `harm-map` | `panel` | `110, 170, 660, 740` | Left saddle contour map of harmonic function `u(x,y) = x² - y²` |
-| `harm-ring` | `zone` | `290, 380, 260, 260` | Brass sampling ring `z₀ + r e^{iφ}` |
-| `harm-center` | `node` | `400, 490, 60, 60` | Center probe dot `z₀` |
-| `avg-panel` | `panel` | `1010, 170, 780, 740` | Right plot of ring height `u(z₀ + r e^{iφ})` vs. angle `φ` |
-| `avg-wave` | `flow` | `1090, 340, 620, 400` | Prussian Blue oscillation of `u` around the circle |
-| `avg-mean-line` | `node` | `1090, 520, 620, 40` | Dashed Brass horizontal mean line equal to `u(z₀)` |
+| `harm-map` | `panel` | `60, 170, 520, 740` | Left 2D saddle contour map of harmonic function `u(x,y) = x² - y²` |
+| `harm-ring` | `zone` | `200, 380, 240, 240` | Brass sampling ring `z₀ + r e^{iφ}` on 2D map |
+| `harm-center` | `node` | `290, 490, 60, 60` | Center probe dot `z₀` on 2D map |
+| `harm-saddle` | `panel` | `610, 170, 600, 740` | Center interactive 3D saddle surface `u = x² - y²` with lifted ring and mean plane |
+| `avg-panel` | `panel` | `1240, 170, 620, 740` | Right plot of ring height `u(z₀ + r e^{iφ})` vs. angle `φ` |
+| `avg-wave` | `flow` | `1295, 340, 510, 400` | Prussian Blue oscillation of `u` around the circle |
+| `avg-mean-line` | `node` | `1295, 520, 510, 40` | Dashed Brass horizontal mean line equal to `u(z₀)` |
 
 ---
 
@@ -26,6 +27,7 @@ Edit this file and save—Vite hot-reloads Level 26 in the browser immediately.
 | :--- | :--- |
 | `@hud` | `hud-header, hud-badge, hud-footer` |
 | `@hleft` | `harm-map, harm-ring, harm-center` |
+| `@hsaddle` | `harm-saddle` |
 | `@hright` | `avg-panel, avg-wave, avg-mean-line` |
 
 ---
@@ -34,9 +36,9 @@ Edit this file and save—Vite hot-reloads Level 26 in the browser immediately.
 
 | Step | Label | Camera | Show | Dim | Hide | Animate |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `1` | `1 · Saddle Membrane ∇²u = 0` | `fit(@hleft, pad=80)` | `@hleft` | `-` | `@hud, @hright` | `sweep(harm-ring, 0.25, 1.0); pulse(harm-center)` |
-| `2` | `2 · Sample Values Around the Ring` | `fit(@hright, pad=76)` | `@hright` | `@hleft` | `@hud` | `trace(avg-wave, #1D4E89)` |
-| `3` | `3 · Ring Average = Exact Center` | `fit(@hleft, @hright, pad=72)` | `@hleft, @hright` | `-` | `@hud` | `trace(avg-wave, #1D4E89); pulse(avg-mean-line)` |
+| `1` | `1 · 3D Saddle Membrane ∇²u = 0` | `fit(@hleft, @hsaddle, pad=72)` | `@hleft, @hsaddle` | `-` | `@hud, @hright` | `sweep(harm-ring, 0.25, 1.0); pulse(harm-center)` |
+| `2` | `2 · Sample Values Around the Ring` | `fit(@hsaddle, @hright, pad=72)` | `@hsaddle, @hright` | `@hleft` | `@hud` | `trace(avg-wave, #1D4E89)` |
+| `3` | `3 · Ring Average = Exact Center` | `fit(@hleft, @hsaddle, @hright, pad=66)` | `@hleft, @hsaddle, @hright` | `-` | `@hud` | `trace(avg-wave, #1D4E89); pulse(avg-mean-line)` |
 | `4` | `4 · Explore Harmonic Averaging` | `full` | `*` | `-` | `-` | `reset` |
 
 ---

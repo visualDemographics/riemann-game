@@ -15,6 +15,48 @@ interface StoryRibbonProps {
   readonly onSelectChapter?: (chapter: ChapterNumber) => void;
 }
 
+interface ControlSliderProps {
+  readonly label: string;
+  readonly valueText: string;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly value: number;
+  readonly accentClass: string;
+  readonly widthClass?: string;
+  readonly onChange: (val: number) => void;
+}
+
+function ControlSlider({
+  label,
+  valueText,
+  min,
+  max,
+  step,
+  value,
+  accentClass,
+  widthClass = 'w-24',
+  onChange,
+}: ControlSliderProps) {
+  return (
+    <label className="inline-flex select-none items-center gap-1.5 whitespace-nowrap font-folio-mono text-xs text-[#5E5A52]">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={`${widthClass} shrink-0 cursor-pointer touch-none ${accentClass}`}
+      />
+      <span className="inline-block w-[3.4rem] text-right font-semibold tabular-nums text-[#1A1917]">
+        {valueText}
+      </span>
+    </label>
+  );
+}
+
 export function StoryRibbon({
   levelNumber,
   spec,
@@ -29,7 +71,7 @@ export function StoryRibbon({
   const totalSteps = spec.cues.length;
   const isFinalStep = stepIndex === totalSteps - 1;
   const nextChapterNum: ChapterNumber | null =
-    levelNumber === 10 ? 2 : levelNumber === 20 ? 3 : null;
+    levelNumber === 10 ? 2 : levelNumber === 20 ? 3 : levelNumber === 30 ? 4 : null;
 
   return (
     <section
@@ -117,451 +159,733 @@ export function StoryRibbon({
 
                 {levelNumber === 0 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ_min = {params.contMin.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={-0.8}
-                        max={1.15}
-                        step={0.05}
-                        value={params.contMin}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, contMin: Number(e.target.value) })
-                        }
-                        className="w-28 accent-[#B07D2B]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>t_base = {params.t.toFixed(1)}</span>
-                      <input
-                        type="range"
-                        min={1.5}
-                        max={8.0}
-                        step={0.25}
-                        value={params.t}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, t: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="σ_min"
+                      valueText={params.contMin.toFixed(2)}
+                      min={-0.8}
+                      max={1.15}
+                      step={0.05}
+                      value={params.contMin}
+                      widthClass="w-28"
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(contMin) => onChangeParams({ ...params, contMin })}
+                    />
+                    <ControlSlider
+                      label="t_base"
+                      valueText={params.t.toFixed(1)}
+                      min={1.5}
+                      max={8.0}
+                      step={0.25}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 1 && (
-                  <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                    <span>k = {params.k.toFixed(2)}</span>
-                    <input
-                      type="range"
-                      min={-2}
-                      max={2}
-                      step={0.05}
-                      value={params.k}
-                      onChange={(e) =>
-                        onChangeParams({ ...params, k: Number(e.target.value) })
-                      }
-                      className="w-28 accent-[#1D4E89]"
-                    />
-                  </label>
+                  <ControlSlider
+                    label="k"
+                    valueText={params.k.toFixed(2)}
+                    min={-2}
+                    max={2}
+                    step={0.05}
+                    value={params.k}
+                    widthClass="w-28"
+                    accentClass="accent-[#1D4E89]"
+                    onChange={(k) => onChangeParams({ ...params, k })}
+                  />
                 )}
 
                 {levelNumber === 10 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ = {params.sigma.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={0.2}
-                        max={2.5}
-                        step={0.05}
-                        value={params.sigma}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, sigma: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>t = {params.t.toFixed(1)}</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={20}
-                        step={0.2}
-                        value={params.t}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, t: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>n = {params.n}</span>
-                      <input
-                        type="range"
-                        min={2}
-                        max={12}
-                        step={1}
-                        value={params.n}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, n: Number(e.target.value) })
-                        }
-                        className="w-20 accent-[#B07D2B]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="σ"
+                      valueText={params.sigma.toFixed(2)}
+                      min={0.2}
+                      max={2.5}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="t"
+                      valueText={params.t.toFixed(1)}
+                      min={0}
+                      max={20}
+                      step={0.2}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
+                    <ControlSlider
+                      label="n"
+                      valueText={String(params.n)}
+                      min={2}
+                      max={12}
+                      step={1}
+                      value={params.n}
+                      widthClass="w-20"
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(n) => onChangeParams({ ...params, n })}
+                    />
                   </>
                 )}
 
                 {(levelNumber === 2 || levelNumber === 5 || levelNumber === 7) && (
-                  <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                    <span>θ = {params.thetaDeg.toFixed(0)}°</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={360}
-                      step={5}
-                      value={params.thetaDeg}
-                      onChange={(e) =>
-                        onChangeParams({ ...params, thetaDeg: Number(e.target.value) })
-                      }
-                      className="w-28 accent-[#1D4E89]"
-                    />
-                  </label>
+                  <ControlSlider
+                    label="θ"
+                    valueText={`${params.thetaDeg.toFixed(0)}°`}
+                    min={0}
+                    max={360}
+                    step={5}
+                    value={params.thetaDeg}
+                    widthClass="w-28"
+                    accentClass="accent-[#1D4E89]"
+                    onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                  />
                 )}
 
                 {levelNumber === 3 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>x = {params.k.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={-2}
-                        max={2}
-                        step={0.1}
-                        value={params.k}
-                        onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })}
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>y = {params.sigma.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={-2}
-                        max={2}
-                        step={0.1}
-                        value={params.sigma}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, sigma: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="x"
+                      valueText={params.k.toFixed(2)}
+                      min={-2}
+                      max={2}
+                      step={0.1}
+                      value={params.k}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(k) => onChangeParams({ ...params, k })}
+                    />
+                    <ControlSlider
+                      label="y"
+                      valueText={params.sigma.toFixed(2)}
+                      min={-2}
+                      max={2}
+                      step={0.1}
+                      value={params.sigma}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
                   </>
                 )}
 
                 {(levelNumber === 4 || levelNumber === 6) && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>r = {params.r.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={0.4}
-                        max={1.6}
-                        step={0.05}
-                        value={params.r}
-                        onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })}
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>θ = {params.thetaDeg.toFixed(0)}°</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={levelNumber === 4 ? 360 : 180}
-                        step={5}
-                        value={params.thetaDeg}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, thetaDeg: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="r"
+                      valueText={params.r.toFixed(2)}
+                      min={0.4}
+                      max={1.6}
+                      step={0.05}
+                      value={params.r}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                    <ControlSlider
+                      label="θ"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={0}
+                      max={levelNumber === 4 ? 360 : 180}
+                      step={5}
+                      value={params.thetaDeg}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
                   </>
                 )}
 
                 {(levelNumber === 8 || levelNumber === 9) && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ = {params.sigma.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={-0.8}
-                        max={0.8}
-                        step={0.05}
-                        value={params.sigma}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, sigma: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>t = {params.t.toFixed(1)}</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={16}
-                        step={0.25}
-                        value={params.t}
-                        onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })}
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="σ"
+                      valueText={params.sigma.toFixed(2)}
+                      min={-0.8}
+                      max={0.8}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="t"
+                      valueText={params.t.toFixed(1)}
+                      min={0}
+                      max={16}
+                      step={0.25}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
                   </>
                 )}
 
                 {(levelNumber === 11 || levelNumber === 14 || levelNumber === 16) && (
-                  <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                    <span>{levelNumber === 14 ? `Groups = ${Math.round(params.n)}` : `N = ${Math.round(params.n)}`}</span>
-                    <input
-                      type="range"
-                      min={levelNumber === 14 ? 1 : 2}
-                      max={levelNumber === 14 ? 4 : levelNumber === 16 ? 30 : 12}
-                      step={1}
-                      value={params.n}
-                      onChange={(e) => onChangeParams({ ...params, n: Number(e.target.value) })}
-                      className="w-28 accent-[#1D4E89]"
-                    />
-                  </label>
+                  <ControlSlider
+                    label={levelNumber === 14 ? 'Groups' : 'N'}
+                    valueText={String(Math.round(params.n))}
+                    min={levelNumber === 14 ? 1 : 2}
+                    max={levelNumber === 14 ? 4 : levelNumber === 16 ? 30 : 12}
+                    step={1}
+                    value={params.n}
+                    widthClass="w-28"
+                    accentClass="accent-[#1D4E89]"
+                    onChange={(n) => onChangeParams({ ...params, n })}
+                  />
                 )}
 
                 {(levelNumber === 12 || levelNumber === 13) && (
-                  <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                    <span>r = {params.r.toFixed(2)}</span>
-                    <input
-                      type="range"
-                      min={levelNumber === 13 ? 0.5 : 0.1}
-                      max={levelNumber === 13 ? 0.98 : 0.85}
-                      step={0.02}
-                      value={params.r}
-                      onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })}
-                      className="w-28 accent-[#B07D2B]"
-                    />
-                  </label>
+                  <ControlSlider
+                    label="r"
+                    valueText={params.r.toFixed(2)}
+                    min={levelNumber === 13 ? 0.5 : 0.1}
+                    max={levelNumber === 13 ? 0.98 : 0.85}
+                    step={0.02}
+                    value={params.r}
+                    widthClass="w-28"
+                    accentClass="accent-[#B07D2B]"
+                    onChange={(r) => onChangeParams({ ...params, r })}
+                  />
                 )}
 
                 {levelNumber === 15 && (
-                  <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                    <span>p = {params.p.toFixed(2)}</span>
-                    <input
-                      type="range"
-                      min={0.8}
-                      max={3.0}
-                      step={0.05}
-                      value={params.p}
-                      onChange={(e) => onChangeParams({ ...params, p: Number(e.target.value) })}
-                      className="w-28 accent-[#2D6A4F]"
-                    />
-                  </label>
+                  <ControlSlider
+                    label="p"
+                    valueText={params.p.toFixed(2)}
+                    min={0.8}
+                    max={3.0}
+                    step={0.05}
+                    value={params.p}
+                    widthClass="w-28"
+                    accentClass="accent-[#2D6A4F]"
+                    onChange={(p) => onChangeParams({ ...params, p })}
+                  />
                 )}
 
                 {(levelNumber === 17 || levelNumber === 19 || levelNumber === 20) && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ = {params.sigma.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={levelNumber === 20 ? 0.2 : levelNumber === 19 ? 0.8 : 1.1}
-                        max={levelNumber === 20 ? 1.5 : levelNumber === 19 ? 1.5 : 2.5}
-                        step={0.05}
-                        value={params.sigma}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, sigma: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>t = {params.t.toFixed(1)}</span>
-                      <input
-                        type="range"
-                        min={levelNumber === 17 ? 0.5 : 1}
-                        max={levelNumber === 17 ? 14 : 22}
-                        step={levelNumber === 17 ? 0.1 : 0.25}
-                        value={params.t}
-                        onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })}
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="σ"
+                      valueText={params.sigma.toFixed(2)}
+                      min={levelNumber === 20 ? 0.2 : levelNumber === 19 ? 0.8 : 1.1}
+                      max={levelNumber === 20 ? 1.5 : levelNumber === 19 ? 1.5 : 2.5}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="t"
+                      valueText={params.t.toFixed(1)}
+                      min={levelNumber === 17 ? 0.5 : 1}
+                      max={levelNumber === 17 ? 14 : 22}
+                      step={levelNumber === 17 ? 0.1 : 0.25}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 18 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ = {params.sigma.toFixed(2)}</span>
-                      <input
-                        type="range"
-                        min={1.15}
-                        max={3.5}
-                        step={0.05}
-                        value={params.sigma}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, sigma: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#2D6A4F]"
-                      />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>t = {params.t.toFixed(1)}</span>
-                      <input
-                        type="range"
-                        min={0}
-                        max={25}
-                        step={0.2}
-                        value={params.t}
-                        onChange={(e) =>
-                          onChangeParams({ ...params, t: Number(e.target.value) })
-                        }
-                        className="w-24 accent-[#1D4E89]"
-                      />
-                    </label>
+                    <ControlSlider
+                      label="σ"
+                      valueText={params.sigma.toFixed(2)}
+                      min={1.15}
+                      max={3.5}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="t"
+                      valueText={params.t.toFixed(1)}
+                      min={0}
+                      max={25}
+                      step={0.2}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
                   </>
                 )}
+
                 {levelNumber === 21 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>warp r = {params.r.toFixed(2)}</span>
-                      <input type="range" min={0} max={1} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>cell x₀ = {params.k.toFixed(2)}</span>
-                      <input type="range" min={-1} max={1} step={0.05} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>shear ghost s = {params.p.toFixed(2)}</span>
-                      <input type="range" min={0} max={0.8} step={0.05} value={params.p} onChange={(e) => onChangeParams({ ...params, p: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
-                    </label>
+                    <ControlSlider
+                      label="warp r"
+                      valueText={params.r.toFixed(2)}
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={params.r}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                    <ControlSlider
+                      label="cell x₀"
+                      valueText={params.k.toFixed(2)}
+                      min={-1}
+                      max={1}
+                      step={0.05}
+                      value={params.k}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(k) => onChangeParams({ ...params, k })}
+                    />
+                    <ControlSlider
+                      label="shear s"
+                      valueText={params.p.toFixed(2)}
+                      min={0}
+                      max={0.8}
+                      step={0.05}
+                      value={params.p}
+                      accentClass="accent-[#C0392B]"
+                      onChange={(p) => onChangeParams({ ...params, p })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 22 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>dir θ = {params.thetaDeg.toFixed(0)}°</span>
-                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>shear p = {params.p.toFixed(2)}</span>
-                      <input type="range" min={0.4} max={1.8} step={0.05} value={params.p} onChange={(e) => onChangeParams({ ...params, p: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
-                    </label>
+                    <ControlSlider
+                      label="dir θ"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={0}
+                      max={360}
+                      step={5}
+                      value={params.thetaDeg}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
+                    <ControlSlider
+                      label="shear p"
+                      valueText={params.p.toFixed(2)}
+                      min={0.4}
+                      max={1.8}
+                      step={0.05}
+                      value={params.p}
+                      accentClass="accent-[#C0392B]"
+                      onChange={(p) => onChangeParams({ ...params, p })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 23 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>Re(z₀) = {params.sigma.toFixed(2)}</span>
-                      <input type="range" min={0.3} max={1.6} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>Im(z₀) = {params.t.toFixed(2)}</span>
-                      <input type="range" min={-1.0} max={1.0} step={0.05} value={params.t} onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
-                    </label>
+                    <ControlSlider
+                      label="Re(z₀)"
+                      valueText={params.sigma.toFixed(2)}
+                      min={0.3}
+                      max={1.6}
+                      step={0.05}
+                      value={params.sigma}
+                      widthClass="w-20"
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="Im(z₀)"
+                      valueText={params.t.toFixed(2)}
+                      min={-1.0}
+                      max={1.0}
+                      step={0.05}
+                      value={params.t}
+                      widthClass="w-20"
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
+                    <ControlSlider
+                      label="Box ε"
+                      valueText={params.r.toFixed(2)}
+                      min={0.04}
+                      max={0.32}
+                      step={0.02}
+                      value={params.r}
+                      widthClass="w-20"
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                    <ControlSlider
+                      label="Shear p"
+                      valueText={params.p.toFixed(2)}
+                      min={1.0}
+                      max={1.6}
+                      step={0.05}
+                      value={params.p}
+                      widthClass="w-20"
+                      accentClass="accent-[#C0392B]"
+                      onChange={(p) => onChangeParams({ ...params, p })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 24 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>r = {params.r.toFixed(2)}</span>
-                      <input type="range" min={0.4} max={1.6} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#2D6A4F]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>θ = {params.thetaDeg.toFixed(0)}°</span>
-                      <input type="range" min={0} max={180} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="r"
+                      valueText={params.r.toFixed(2)}
+                      min={0.4}
+                      max={1.6}
+                      step={0.05}
+                      value={params.r}
+                      widthClass="w-20"
+                      accentClass="accent-[#2D6A4F]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                    <ControlSlider
+                      label="θ"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={0}
+                      max={180}
+                      step={5}
+                      value={params.thetaDeg}
+                      widthClass="w-20"
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
+                    <ControlSlider
+                      label="Shear p"
+                      valueText={params.p.toFixed(2)}
+                      min={1.0}
+                      max={1.6}
+                      step={0.05}
+                      value={params.p}
+                      widthClass="w-20"
+                      accentClass="accent-[#C0392B]"
+                      onChange={(p) => onChangeParams({ ...params, p })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 25 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>dist r = {params.r.toFixed(2)}</span>
-                      <input type="range" min={0} max={1.2} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>wedge α = {params.thetaDeg.toFixed(0)}°</span>
-                      <input type="range" min={30} max={120} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="dist r"
+                      valueText={params.r.toFixed(2)}
+                      min={0}
+                      max={1.2}
+                      step={0.05}
+                      value={params.r}
+                      accentClass="accent-[#C0392B]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                    <ControlSlider
+                      label="wedge α"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={30}
+                      max={120}
+                      step={5}
+                      value={params.thetaDeg}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 26 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>center x₀ = {params.sigma.toFixed(2)}</span>
-                      <input type="range" min={-1.0} max={1.0} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>ring r = {params.r.toFixed(2)}</span>
-                      <input type="range" min={0.2} max={0.95} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
-                    </label>
+                    <ControlSlider
+                      label="center x₀"
+                      valueText={params.sigma.toFixed(2)}
+                      min={-1.0}
+                      max={1.0}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="ring r"
+                      valueText={params.r.toFixed(2)}
+                      min={0.2}
+                      max={0.95}
+                      step={0.05}
+                      value={params.r}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 27 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>shift k = {params.k.toFixed(2)}</span>
-                      <input type="range" min={0} max={1.4} step={0.05} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>angle θ = {params.thetaDeg.toFixed(0)}°</span>
-                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="shift k"
+                      valueText={params.k.toFixed(2)}
+                      min={0}
+                      max={1.4}
+                      step={0.05}
+                      value={params.k}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(k) => onChangeParams({ ...params, k })}
+                    />
+                    <ControlSlider
+                      label="angle θ"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={0}
+                      max={360}
+                      step={5}
+                      value={params.thetaDeg}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 28 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>walk θ = {params.thetaDeg.toFixed(0)}°</span>
-                      <input type="range" min={0} max={360} step={5} value={params.thetaDeg} onChange={(e) => onChangeParams({ ...params, thetaDeg: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>radius r = {params.r.toFixed(2)}</span>
-                      <input type="range" min={0.25} max={1.1} step={0.05} value={params.r} onChange={(e) => onChangeParams({ ...params, r: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="walk θ"
+                      valueText={`${params.thetaDeg.toFixed(0)}°`}
+                      min={0}
+                      max={360}
+                      step={5}
+                      value={params.thetaDeg}
+                      accentClass="accent-[#C0392B]"
+                      onChange={(thetaDeg) => onChangeParams({ ...params, thetaDeg })}
+                    />
+                    <ControlSlider
+                      label="radius r"
+                      valueText={params.r.toFixed(2)}
+                      min={0.25}
+                      max={1.1}
+                      step={0.05}
+                      value={params.r}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 29 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>seam tweak k = {params.k.toFixed(2)}</span>
-                      <input type="range" min={0} max={0.6} step={0.02} value={params.k} onChange={(e) => onChangeParams({ ...params, k: Number(e.target.value) })} className="w-24 accent-[#C0392B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>shift σ = {params.sigma.toFixed(2)}</span>
-                      <input type="range" min={0.3} max={1.0} step={0.05} value={params.sigma} onChange={(e) => onChangeParams({ ...params, sigma: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="seam tweak k"
+                      valueText={params.k.toFixed(2)}
+                      min={0}
+                      max={0.6}
+                      step={0.02}
+                      value={params.k}
+                      accentClass="accent-[#C0392B]"
+                      onChange={(k) => onChangeParams({ ...params, k })}
+                    />
+                    <ControlSlider
+                      label="shift σ"
+                      valueText={params.sigma.toFixed(2)}
+                      min={0.3}
+                      max={1.0}
+                      step={0.05}
+                      value={params.sigma}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
                   </>
                 )}
 
                 {levelNumber === 30 && (
                   <>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>σ_min = {params.contMin.toFixed(2)}</span>
-                      <input type="range" min={-0.8} max={1.15} step={0.05} value={params.contMin} onChange={(e) => onChangeParams({ ...params, contMin: Number(e.target.value) })} className="w-24 accent-[#B07D2B]" />
-                    </label>
-                    <label className="flex items-center gap-2 font-folio-mono text-xs text-[#5E5A52]">
-                      <span>seam t = {params.t.toFixed(1)}</span>
-                      <input type="range" min={1.5} max={8.0} step={0.25} value={params.t} onChange={(e) => onChangeParams({ ...params, t: Number(e.target.value) })} className="w-24 accent-[#1D4E89]" />
-                    </label>
+                    <ControlSlider
+                      label="σ_min"
+                      valueText={params.contMin.toFixed(2)}
+                      min={-0.8}
+                      max={1.15}
+                      step={0.05}
+                      value={params.contMin}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(contMin) => onChangeParams({ ...params, contMin })}
+                    />
+                    <ControlSlider
+                      label="seam t"
+                      valueText={params.t.toFixed(1)}
+                      min={1.5}
+                      max={8.0}
+                      step={0.25}
+                      value={params.t}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
                   </>
+                )}
+
+                {levelNumber === 31 && (
+                  <>
+                    <ControlSlider
+                      label="rows n"
+                      valueText={String(Math.round(params.n))}
+                      min={2}
+                      max={12}
+                      step={1}
+                      value={params.n}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(n) =>
+                        onChangeParams({ ...params, n, k: Math.min(Math.round(params.k), n) })
+                      }
+                    />
+                    <ControlSlider
+                      label="bin k"
+                      valueText={String(Math.min(Math.round(params.k), Math.round(params.n)))}
+                      min={0}
+                      max={Math.max(2, Math.round(params.n))}
+                      step={1}
+                      value={Math.min(Math.round(params.k), Math.round(params.n))}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(k) => onChangeParams({ ...params, k })}
+                    />
+                  </>
+                )}
+
+                {levelNumber === 32 && (
+                  <ControlSlider
+                    label="rows n"
+                    valueText={String(Math.round(params.n))}
+                    min={4}
+                    max={48}
+                    step={2}
+                    value={params.n}
+                    widthClass="w-32"
+                    accentClass="accent-[#1D4E89]"
+                    onChange={(n) => onChangeParams({ ...params, n })}
+                  />
+                )}
+
+                {levelNumber === 33 && (
+                  <ControlSlider
+                    label="radius R"
+                    valueText={params.r.toFixed(2)}
+                    min={0.2}
+                    max={2.6}
+                    step={0.05}
+                    value={params.r}
+                    widthClass="w-32"
+                    accentClass="accent-[#B07D2B]"
+                    onChange={(r) => onChangeParams({ ...params, r })}
+                  />
+                )}
+
+                {levelNumber === 34 && (
+                  <>
+                    <ControlSlider
+                      label="s"
+                      valueText={params.sigma.toFixed(2)}
+                      min={0.5}
+                      max={5.5}
+                      step={0.05}
+                      value={params.sigma}
+                      widthClass="w-28"
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="time t"
+                      valueText={params.t.toFixed(2)}
+                      min={0.2}
+                      max={9.5}
+                      step={0.1}
+                      value={params.t}
+                      widthClass="w-28"
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(t) => onChangeParams({ ...params, t })}
+                    />
+                  </>
+                )}
+
+                {levelNumber === 35 && (
+                  <ControlSlider
+                    label="s"
+                    valueText={params.sigma.toFixed(2)}
+                    min={0.5}
+                    max={4.2}
+                    step={0.1}
+                    value={params.sigma}
+                    widthClass="w-32"
+                    accentClass="accent-[#2D6A4F]"
+                    onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                  />
+                )}
+
+                {levelNumber === 36 && (
+                  <ControlSlider
+                    label="s"
+                    valueText={params.sigma.toFixed(2)}
+                    min={0.15}
+                    max={4.2}
+                    step={0.05}
+                    value={params.sigma}
+                    widthClass="w-32"
+                    accentClass="accent-[#B07D2B]"
+                    onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                  />
+                )}
+
+                {levelNumber === 37 && (
+                  <ControlSlider
+                    label="s"
+                    valueText={params.sigma.toFixed(2)}
+                    min={-3.5}
+                    max={3.0}
+                    step={0.05}
+                    value={params.sigma}
+                    widthClass="w-32"
+                    accentClass="accent-[#C0392B]"
+                    onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                  />
+                )}
+
+                {levelNumber === 38 && (
+                  <>
+                    <ControlSlider
+                      label="a"
+                      valueText={params.sigma.toFixed(2)}
+                      min={0.5}
+                      max={4.0}
+                      step={0.1}
+                      value={params.sigma}
+                      accentClass="accent-[#1D4E89]"
+                      onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                    />
+                    <ControlSlider
+                      label="b"
+                      valueText={params.r.toFixed(2)}
+                      min={0.5}
+                      max={4.0}
+                      step={0.1}
+                      value={params.r}
+                      accentClass="accent-[#B07D2B]"
+                      onChange={(r) => onChangeParams({ ...params, r })}
+                    />
+                  </>
+                )}
+
+                {levelNumber === 39 && (
+                  <ControlSlider
+                    label="s"
+                    valueText={params.sigma.toFixed(2)}
+                    min={-2.4}
+                    max={2.4}
+                    step={0.05}
+                    value={params.sigma}
+                    widthClass="w-32"
+                    accentClass="accent-[#2D6A4F]"
+                    onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                  />
+                )}
+
+                {levelNumber === 40 && (
+                  <ControlSlider
+                    label="s"
+                    valueText={params.sigma.toFixed(2)}
+                    min={0.4}
+                    max={5.0}
+                    step={0.1}
+                    value={params.sigma}
+                    widthClass="w-32"
+                    accentClass="accent-[#2D6A4F]"
+                    onChange={(sigma) => onChangeParams({ ...params, sigma })}
+                  />
                 )}
             </div>
             <span className="font-folio-mono text-[11px] text-[#5E5A52]">

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Compass, Layers, RotateCcw } from 'lucide-react';
+import { ArrowRight, Compass, Layers, RotateCcw, Sparkles } from 'lucide-react';
 import { KatexBlock } from './KatexBlock.tsx';
 
-export type ChapterNumber = 1 | 2 | 3;
+export type ChapterNumber = 1 | 2 | 3 | 4;
 
 interface ChapterCoverPageProps {
   readonly chapter: ChapterNumber;
   readonly onStart: () => void;
+  readonly onOpenDeepDive?: () => void;
   readonly onOpenAtlas: () => void;
   readonly onGoLanding: () => void;
 }
@@ -49,6 +50,13 @@ const CHAPTER_META: Record<
     title: 'Why Analytic Continuation Is Uniquely Locked',
     tex: 'u_x = v_y,\\; u_y = -v_x \\;\\longrightarrow\\; \\nabla^2 u = 0 \\;\\longrightarrow\\; \\text{Unique } \\zeta(s) \\text{ on } \\mathbb{C}',
     cta: 'Start Chapter 3 (L21)',
+  },
+  4: {
+    badge: 'Chapter 04 · Levels 31 – 40',
+    eyebrow: 'CHAPTER 04 · COMBINATORICS, THE BELL & BUILDING Γ(s)',
+    title: 'From Bouncing Marbles to Euler’s Gamma Crystal',
+    tex: 'n! \\;\\longrightarrow\\; \\Gamma(s) = \\int_0^{\\infty} t^{s-1}e^{-t}\\,dt \\;\\longrightarrow\\; \\Gamma(s)\\Gamma(1-s) = \\frac{\\pi}{\\sin(\\pi s)}',
+    cta: 'Start Chapter 4 (L31)',
   },
 };
 
@@ -281,9 +289,70 @@ function buildChapter3Curves(): readonly CoverCurve[] {
   return curves;
 }
 
+/** Chapter 4: Gaussian bell family e^{-x²/2σ²}, polar √π rings, and Euler's Γ(s) & π/sin(πs) arches. */
+function buildChapter4Curves(): readonly CoverCurve[] {
+  const curves: CoverCurve[] = [];
+
+  // 1. Nested Gaussian bells (Prussian Blue & Burnished Brass)
+  const widths = [0.65, 0.95, 1.35, 1.85];
+  widths.forEach((sig, idx) => {
+    const pts: Array<{ x: number; y: number }> = [];
+    const samples = 140;
+    for (let i = 0; i <= samples; i++) {
+      const x = -2.6 + (5.2 * i) / samples;
+      const y = -0.95 + (1.85 / sig) * Math.exp(-(x * x) / (2 * sig * sig));
+      pts.push({ x, y });
+    }
+    curves.push({
+      pts,
+      color: idx === 1 ? 'rgba(176, 125, 43, 0.72)' : 'rgba(29, 78, 137, 0.44)',
+      width: idx === 1 ? 2.2 : 1.4,
+      startFrac: idx * 0.08,
+      endFrac: idx * 0.08 + 0.34,
+    });
+  });
+
+  // 2. Polar √π concentric rings centered at (0, 0.15) (Forest Pine)
+  [0.45, 0.85, 1.28].forEach((r, idx) => {
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 120; i++) {
+      const a = (i / 120) * Math.PI * 2;
+      pts.push({ x: r * Math.cos(a), y: 0.15 + r * 0.62 * Math.sin(a) });
+    }
+    curves.push({
+      pts,
+      color: 'rgba(45, 106, 79, 0.45)',
+      width: 1.5,
+      startFrac: 0.34 + idx * 0.07,
+      endFrac: 0.62 + idx * 0.07,
+    });
+  });
+
+  // 3. Reflection arches π / sin(πx) across integer pole intervals (Vermilion & Brass)
+  [-2, -1, 0, 1].forEach((k, idx) => {
+    const pts: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i <= 48; i++) {
+      const x = k + 0.12 + (i / 48) * 0.76;
+      const raw = 0.24 / Math.sin(Math.PI * x);
+      const y = Math.max(-1.6, Math.min(1.6, raw));
+      pts.push({ x: x * 1.1, y });
+    }
+    curves.push({
+      pts,
+      color: k % 2 === 0 ? 'rgba(176, 125, 43, 0.56)' : 'rgba(192, 57, 43, 0.48)',
+      width: 1.7,
+      startFrac: 0.56 + idx * 0.07,
+      endFrac: Math.min(1.0, 0.8 + idx * 0.07),
+    });
+  });
+
+  return curves;
+}
+
 export function ChapterCoverPage({
   chapter,
   onStart,
+  onOpenDeepDive,
   onOpenAtlas,
   onGoLanding,
 }: ChapterCoverPageProps) {
@@ -297,7 +366,9 @@ export function ChapterCoverPage({
         ? buildChapter1Curves()
         : chapter === 2
           ? buildChapter2Curves()
-          : buildChapter3Curves(),
+          : chapter === 3
+            ? buildChapter3Curves()
+            : buildChapter4Curves(),
     [chapter],
   );
 
@@ -474,6 +545,16 @@ export function ChapterCoverPage({
               {meta.cta}
               <ArrowRight className="h-4 w-4" />
             </button>
+            {chapter === 3 && onOpenDeepDive && (
+              <button
+                type="button"
+                onClick={onOpenDeepDive}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-[2px] border border-[#B07D2B] bg-[#FCFBF7] px-4 py-2.5 font-folio-mono text-xs font-semibold uppercase tracking-wider text-[#B07D2B] transition hover:bg-[#B07D2B] hover:text-[#FCFBF7]"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Deep Dive: 4D z²
+              </button>
+            )}
           </div>
         </section>
       </main>
